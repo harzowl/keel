@@ -49,6 +49,20 @@ fn ignores_enum_matches_and_test_modules() {
 }
 
 #[test]
+fn flags_a_matches_guard_duplicating_its_match_table() {
+    let text = "fn value(name: &str) -> u8 {\n    if !matches!(name, \"Gamma\" | \"Delta\") {\n        return 0;\n    }\n\n    match name {\n        \"Gamma\" => 1,\n        \"Delta\" => 2,\n        _ => 0,\n    }\n}\n";
+    let failure = one_failure(text);
+    assert!(failure.message.contains("duplicate mapping table"));
+}
+
+#[test]
+fn flags_generated_spelling_inside_a_matches_guard() {
+    let text =
+        "fn selected(value: &str) -> bool {\n    matches!(value, \"msaa4\" | \"msaa8\")\n}\n";
+    assert!(one_failure(text).message.contains("msaa4"));
+}
+
+#[test]
 fn flags_a_hand_written_layout_table_with_a_positional_reader() {
     let text = "const SAMPLE_LAYOUT: &[(&str, usize)] = &[(\"Start position\", 4), (\"Model\", 16)];\n\nstruct Extractor;\n\nimpl Extractor {\n    fn read(&self, data: &[u8]) -> usize {\n        let position = u32::from_le_bytes([data[0], data[1], data[2], data[3]]);\n        let model = data[4] as usize;\n\n        position as usize + model\n    }\n}\n";
     assert!(

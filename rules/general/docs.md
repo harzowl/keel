@@ -33,6 +33,8 @@ A shadow table is a second copy of a fact that already has an owner: a parallel 
 
 This applies across the workspace, not only settings and UI. Value labels live on the enum variant with the owning attribute, and conversions live on the type or generated traits (`Display`, `FromStr`); other domains keep their facts on their owning type, parser or table in the same way.
 
+Names, codes and record kinds declared by a script, schema, file format or protocol are owned by the component that decodes or declares them; consumers query that owner instead of keeping a second match, guard list, alias map or category table over the same names (see [one edit point](working-style.md#data-defined-names)).
+
 A repository check rejects duplicated string-keyed mapping tables and literal branches over generated enum spellings where that check exists.
 
 ## Generated references
