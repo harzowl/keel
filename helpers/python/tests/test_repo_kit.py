@@ -3,25 +3,59 @@
 
 from __future__ import annotations
 
+import os
 import subprocess
+import tempfile
 import unittest
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 HELPER = REPO_ROOT / "helpers" / "shell" / "repo-kit"
 ZERO = "0" * 40
+DRIFTED = "1" * 40
 
 
-def run_helper(command: str, refs: str) -> subprocess.CompletedProcess[str]:
+def run_helper(
+    command: str,
+    refs: str = "",
+    cwd: Path = REPO_ROOT,
+    env: dict[str, str] | None = None,
+) -> subprocess.CompletedProcess[str]:
     """Run the helper command with pre-push ref lines on stdin."""
     return subprocess.run(
         ["sh", str(HELPER), command],
         input=refs,
         text=True,
         capture_output=True,
-        cwd=REPO_ROOT,
+        cwd=cwd,
+        env=env,
         check=False,
     )
+
+
+def git(repo: Path, *args: str) -> subprocess.CompletedProcess[str]:
+    """Run one git command in a test repository."""
+    return subprocess.run(
+        ["git", "-C", str(repo), *args],
+        text=True,
+        capture_output=True,
+        check=True,
+    )
+
+
+def init_repo(repo: Path) -> None:
+    """Create a repository able to commit locally."""
+    repo.mkdir(parents=True)
+    git(repo, "init", "-b", "main")
+    git(repo, "config", "user.email", "test@example.invalid")
+    git(repo, "config", "user.name", "Test")
+    git(repo, "config", "protocol.file.allow", "always")
+
+
+def commit(repo: Path, message: str) -> None:
+    """Stage and commit every change in a test repository."""
+    git(repo, "add", "-A")
+    git(repo, "commit", "-m", message)
 
 
 class PushRefValidationTest(unittest.TestCase):
@@ -85,6 +119,120 @@ class PushRefValidationTest(unittest.TestCase):
 
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("push blocked: main is protected", result.stderr)
+
+
+class WorkflowPinSyncTest(unittest.TestCase):
+    """Check workflow pin rewriting and drift reporting."""
+
+    def setUp(self) -> None:
+        temporary = tempfile.TemporaryDirectory()
+
+        self.addCleanup(temporary.cleanup)
+
+        self.root = Path(temporary.name)
+        self.upstream = self.root / "upstream"
+        self.consumer = self.root / "consumer"
+
+        init_repo(self.upstream)
+        git(self.upstream, "commit", "--allow-empty", "-m", "initial")
+
+        self.old = git(self.upstream, "rev-parse", "HEAD").stdout.strip()
+
+        init_repo(self.consumer)
+        git(
+            self.consumer,
+            "-c",
+            "protocol.file.allow=always",
+            "submodule",
+            "add",
+            str(self.upstream),
+            "docs/repo-kit",
+        )
+
+        self.workflows = self.consumer / ".github" / "workflows"
+
+        self.workflows.mkdir(parents=True)
+        self.write_workflows(self.old, self.old)
+
+    def write_workflows(self, repo_kit_pin: str, legacy_pin: str) -> None:
+        """Write caller workflows with the given workflow pins."""
+        (self.workflows / "ci.yml").write_text(
+            "name: CI\n"
+            "jobs:\n"
+            "  format:\n"
+            "    uses: harzowl/repo-kit/.github/workflows/format.yml@"
+            f"{repo_kit_pin}\n"
+            "  lint:\n"
+            "    uses: harzowl/repo-kit/.github/workflows/lint.yml@"
+            f"{legacy_pin}\n"
+            "  checkout:\n"
+            "    uses: actions/checkout@v7\n",
+            encoding="utf-8",
+        )
+
+        (self.workflows / "other.yaml").write_text(
+            "name: Other\n"
+            "jobs:\n"
+            "  tests:\n"
+            "    uses: harzowl/agent-rules/.github/workflows/tests.yml@"
+            f"{legacy_pin}\n",
+            encoding="utf-8",
+        )
+
+        commit(self.consumer, "write workflows")
+
+    def test_status_reports_drifted_workflow_pin(self) -> None:
+        self.write_workflows(self.old, DRIFTED)
+
+        result = run_helper("status", cwd=self.consumer)
+
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("workflow pin", result.stderr)
+        self.assertIn("ci.yml", result.stderr)
+        self.assertIn("other.yaml", result.stderr)
+
+    def test_status_passes_when_pin_and_workflows_match(self) -> None:
+        result = run_helper("status", cwd=self.consumer)
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn(f"up to date ({self.old})", result.stdout)
+
+    def test_update_rewrites_drifted_workflow_pins(self) -> None:
+        git(self.upstream, "commit", "--allow-empty", "-m", "next")
+
+        new = git(self.upstream, "rev-parse", "HEAD").stdout.strip()
+
+        self.write_workflows(self.old, DRIFTED)
+
+        env = os.environ | {
+            "GIT_CONFIG_COUNT": "1",
+            "GIT_CONFIG_KEY_0": "protocol.file.allow",
+            "GIT_CONFIG_VALUE_0": "always",
+        }
+
+        result = run_helper("update", cwd=self.consumer, env=env)
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+        ci = (self.workflows / "ci.yml").read_text(encoding="utf-8")
+        other = (self.workflows / "other.yaml").read_text(encoding="utf-8")
+
+        self.assertIn(f"format.yml@{new}", ci)
+        self.assertIn(f"lint.yml@{new}", ci)
+        self.assertIn("actions/checkout@v7", ci)
+        self.assertIn(f"tests.yml@{new}", other)
+        self.assertNotIn(DRIFTED, ci + other)
+        self.assertNotIn(self.old, ci + other)
+
+        stage = git(self.consumer, "ls-files", "--stage", "docs/repo-kit")
+
+        self.assertIn(new, stage.stdout)
+
+        commit(self.consumer, "bump repo-kit")
+
+        status = run_helper("status", cwd=self.consumer)
+
+        self.assertEqual(status.returncode, 0, status.stderr)
 
 
 if __name__ == "__main__":

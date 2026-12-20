@@ -96,28 +96,62 @@ if [ -z "$upstream" ]; then
     exit 2
 fi
 
+workflow_pin_regex='harzowl/(repo-kit|agent-rules)/\.github/workflows/[^@[:space:]]*@[0-9a-f]{40}'
+
+rewrite_workflow_pins() {
+    new=$1
+    for file in .github/workflows/*.yml .github/workflows/*.yaml; do
+        [ -f "$file" ] || continue
+        sed \
+            -e "s#\(harzowl/repo-kit/\.github/workflows/[^@[:space:]]*\)@[0-9a-f]\{40\}#\1@$new#g" \
+            -e "s#\(harzowl/agent-rules/\.github/workflows/[^@[:space:]]*\)@[0-9a-f]\{40\}#\1@$new#g" \
+            "$file" >"$file.tmp"
+        mv "$file.tmp" "$file"
+        git add "$file"
+    done
+}
+
+check_workflow_pins() {
+    expected=$1
+    status=0
+    for file in .github/workflows/*.yml .github/workflows/*.yaml; do
+        [ -f "$file" ] || continue
+        refs=$(grep -Eo "$workflow_pin_regex" "$file" || true)
+        if [ -n "$refs" ]; then
+            for ref in $refs; do
+                actual=${ref##*@}
+                if [ "$actual" != "$expected" ]; then
+                    echo "repo-kit: workflow pin $actual in $file differs from $expected" >&2
+                    status=1
+                fi
+            done
+        fi
+    done
+    return "$status"
+}
+
 case "$command" in
     status)
-        if [ "$pinned" = "$upstream" ]; then
-            echo "repo-kit: up to date ($pinned)"
-            exit 0
+        status=0
+        if [ "$pinned" != "$upstream" ]; then
+            echo "repo-kit: pinned $pinned, upstream main $upstream" >&2
+            echo "repo-kit: run helpers/shell/repo-kit update and commit the bump" >&2
+            status=1
         fi
-
-        echo "repo-kit: pinned $pinned, upstream main $upstream" >&2
-        echo "repo-kit: run helpers/shell/repo-kit update and commit the bump" >&2
-        exit 1
+        if ! check_workflow_pins "$pinned"; then
+            echo "repo-kit: run helpers/shell/repo-kit update and commit the workflow pins" >&2
+            status=1
+        fi
+        if [ "$status" -eq 0 ]; then
+            echo "repo-kit: up to date ($pinned)"
+        fi
+        exit "$status"
         ;;
     update)
         git submodule update --init --remote "$path"
         new=$(git -C "$path" rev-parse HEAD)
         git add "$path"
-        for file in .github/workflows/*.yml .github/workflows/*.yaml; do
-            if [ -f "$file" ]; then
-                sed "s/$pinned/$new/g" "$file" >"$file.tmp"
-                mv "$file.tmp" "$file"
-                git add "$file"
-            fi
-        done
+        rewrite_workflow_pins "$new"
         echo "repo-kit: updated to $new"
         echo "repo-kit: review and commit the submodule and workflow bump"
         ;;
