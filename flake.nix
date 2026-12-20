@@ -41,7 +41,7 @@
             packages = with pkgs; [
               nixfmt
               prettier
-              python3
+              (python3.withPackages (ps: [ ps.mistune ]))
               ruff
               shfmt
               stdenv.cc

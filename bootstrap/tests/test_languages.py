@@ -59,6 +59,7 @@ class RenderFlakeTest(unittest.TestCase):
 
         self.assertIn('description = "Development shell";', result)
         self.assertIn("taplo", result)
+        self.assertIn("mistune", result)
         self.assertNotIn("rust", result)
         self.assertNotIn("ruff", result)
         self.assertNotIn("stdenv.cc", result)

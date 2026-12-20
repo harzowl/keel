@@ -6,7 +6,13 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-BASE_PACKAGES = ["nixfmt", "prettier", "python3", "shfmt", "taplo"]
+BASE_PACKAGES = [
+    "nixfmt",
+    "prettier",
+    "(python3.withPackages (ps: [ ps.mistune ]))",
+    "shfmt",
+    "taplo",
+]
 
 
 def description(languages: set[str]) -> str:

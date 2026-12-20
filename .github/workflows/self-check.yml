@@ -31,9 +31,9 @@ jobs:
         with:
           tool: taplo@0.10.0,shfmt@3.15.0
 
-      - name: Install Ruff and Prettier
+      - name: Install Ruff, Mistune and Prettier
         run: |
-          python3 -m pip install --user --break-system-packages ruff==0.17.4
+          python3 -m pip install --user --break-system-packages ruff==0.17.4 mistune==3.4.0
           sudo npm install --global prettier@3.10.1
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
