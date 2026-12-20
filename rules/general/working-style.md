@@ -82,6 +82,36 @@ test-only schema is a [shadow table](docs.md#no-shadow-tables).
   hand-written definitions must change? More than one means the layout is not
   single-source.
 
+### Data-defined names
+
+Names, codes and record kinds declared by a script, schema, file format or
+protocol are owned by the component that decodes or declares them. The owner
+provides their typed identity, classification and metadata; consumers query
+that type, descriptor or registry. A string-keyed match, guard list, alias map,
+display-label table or category table over the same keys is a
+[shadow table](docs.md#no-shadow-tables).
+
+- Put classification, schema, placement, render, alias, display-label and
+  dispatch metadata on the owner's declaration or descriptor.
+- Model closed sets with an owner type where practical so missing metadata is a
+  compile error. Default names and labels from the owning identifier or variant;
+  annotate only spelling or format exceptions.
+- Collapse existing duplicate tables into one shared owner, migrate all callers
+  together and delete the duplicates; do not add another list to fix drift.
+- Keep unknown names as an explicit unknown or unsupported state or a lossless
+  raw value, observable through a diagnostic, warning, counter or test. Do not
+  collapse unknown, unsupported and intentionally ignored into one catch-all
+  category.
+- Give every table over external or script-defined keys a completeness test
+  against observed or generated owner keys. A non-zero category count is not a
+  completeness check; report every unknown key with its source and count.
+- The owner itself, boundary adapters, parsers, generated metadata and tests
+  may use literal names; a consumer may switch exhaustively over an owner enum
+  without repeating wire names.
+- Review: does this change add or keep a string-keyed match, guard list, alias
+  map or category table over keys another schema, parser, type or descriptor
+  already owns? If yes, move the metadata to that owner and query it instead.
+
 ## Temporary and debug code
 
 - Track every temporary, diagnostic or debug-only path in an issue before it lands. The issue names the removal condition and the replacement.

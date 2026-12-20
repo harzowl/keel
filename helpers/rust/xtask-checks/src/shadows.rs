@@ -4,10 +4,12 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 use quote::ToTokens;
+use syn::parse::{Parse, ParseStream};
 use syn::spanned::Spanned;
 use syn::visit::{self, Visit};
 use syn::{
-    Attribute, Expr, ImplItemConst, ImplItemFn, ItemConst, ItemFn, ItemMod, ItemStatic, Lit, Pat,
+    Attribute, Expr, ExprMacro, ImplItemConst, ImplItemFn, ItemConst, ItemFn, ItemMod, ItemStatic,
+    Lit, Pat, Token,
 };
 
 /// One shadow failure ready for the main source checker.
@@ -137,6 +139,37 @@ impl Scanner {
     }
 }
 
+/// Parsed arguments of a `matches!` call, ignoring its subject and guard.
+struct MatchesPattern {
+    /// Literal pattern matched against the subject.
+    pattern: Pat,
+}
+
+impl Parse for MatchesPattern {
+    fn parse(input: ParseStream) -> syn::Result<Self> {
+        let _subject: Expr = input.parse()?;
+        input.parse::<Token![,]>()?;
+
+        let pattern = Pat::parse_multi_with_leading_vert(input)?;
+
+        if input.peek(Token![if]) {
+            input.parse::<Token![if]>()?;
+
+            let _guard: Expr = input.parse()?;
+        }
+
+        if input.peek(Token![,]) {
+            input.parse::<Token![,]>()?;
+        }
+
+        if !input.is_empty() {
+            return Err(input.error("unexpected tokens in matches! arguments"));
+        }
+
+        Ok(Self { pattern })
+    }
+}
+
 /// Walks one file and feeds the shared scanner.
 struct FileChecker<'a> {
     /// Current source path.
@@ -168,6 +201,34 @@ impl FileChecker<'_> {
                     value,
                 });
             }
+        }
+    }
+
+    /// Records one `matches!` guard pattern as a table and literal use.
+    fn record_matches(&mut self, node: &ExprMacro) {
+        let is_matches = node
+            .mac
+            .path
+            .segments
+            .last()
+            .is_some_and(|segment| segment.ident == "matches");
+
+        if !is_matches {
+            return;
+        }
+
+        let Ok(MatchesPattern { pattern }) = syn::parse2::<MatchesPattern>(node.mac.tokens.clone())
+        else {
+            return;
+        };
+
+        let mut keys = BTreeSet::new();
+        self.record_pattern(&pattern, &mut keys);
+
+        if keys.len() >= 2 {
+            let line = node.mac.path.span().start().line;
+            let keys = keys.into_iter().collect::<Vec<_>>();
+            self.scanner.table(self.path, line, &keys);
         }
     }
 
@@ -207,6 +268,11 @@ impl FileChecker<'_> {
 }
 
 impl<'ast> Visit<'ast> for FileChecker<'_> {
+    fn visit_expr_macro(&mut self, node: &'ast ExprMacro) {
+        self.record_matches(node);
+        visit::visit_expr_macro(self, node);
+    }
+
     fn visit_item_const(&mut self, node: &'ast ItemConst) {
         self.record_const(
             &node.attrs,
