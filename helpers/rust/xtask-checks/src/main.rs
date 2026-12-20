@@ -88,6 +88,16 @@ fn apply_option(
 
             Ok(index + 1)
         }
+        "--no-matches-guards" => {
+            config.check_matches_guards = false;
+
+            Ok(index + 1)
+        }
+        "--no-layout-tables" => {
+            config.check_layout_tables = false;
+
+            Ok(index + 1)
+        }
         other if other.starts_with("--repeated-value") || other == "--no-repeated-values" => {
             apply_repeated_option(args, index, config)
         }
@@ -164,6 +174,7 @@ fn usage() -> String {
     [
         "usage: repo-kit-check check [--root PATH]... [--max-file-lines N]",
         "       [--max-function-lines N] [--max-nesting N] [--no-api]",
+        "       [--no-matches-guards] [--no-layout-tables]",
         "       [--no-repeated-values] [--repeated-value-min-occurrences N]",
         "       [--repeated-value-min-files N]",
         "       [--repeated-value-cross-file-occurrences N]",

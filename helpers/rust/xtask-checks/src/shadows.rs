@@ -61,13 +61,31 @@ pub(crate) struct Scanner {
 
     /// Failures collected while scanning files.
     failures: Vec<Failure>,
+
+    /// Whether literal `matches!` guards are checked as mapping tables.
+    check_matches_guards: bool,
+
+    /// Whether layout-table findings are enabled.
+    check_layout_tables: bool,
 }
 
 impl Scanner {
     /// Builds a scanner seeded with the generated value-enum spellings.
+    #[cfg(test)]
     pub(crate) fn new(spellings: &[String]) -> Self {
+        Self::configured(spellings, true, true)
+    }
+
+    /// Builds a scanner with rollout baseline toggles applied.
+    pub(crate) fn configured(
+        spellings: &[String],
+        check_matches_guards: bool,
+        check_layout_tables: bool,
+    ) -> Self {
         Self {
             spellings: spellings.iter().cloned().collect(),
+            check_matches_guards,
+            check_layout_tables,
             ..Self::default()
         }
     }
@@ -82,7 +100,7 @@ impl Scanner {
         };
         checker.visit_file(file);
 
-        if checker.positional_reads < 2 {
+        if checker.positional_reads < 2 || !checker.scanner.check_layout_tables {
             return;
         }
 
@@ -208,6 +226,10 @@ impl FileChecker<'_> {
 
     /// Records one `matches!` guard pattern as a table and literal use.
     fn record_matches(&mut self, node: &ExprMacro) {
+        if !self.scanner.check_matches_guards {
+            return;
+        }
+
         let is_matches = node
             .mac
             .path
@@ -236,7 +258,7 @@ impl FileChecker<'_> {
 
     /// Records one constant holding a hand-written field layout table.
     fn record_layout(&mut self, ident: &syn::Ident, expr: &Expr, line: usize) {
-        if !is_layout_table(expr) {
+        if !self.scanner.check_layout_tables || !is_layout_table(expr) {
             return;
         }
 

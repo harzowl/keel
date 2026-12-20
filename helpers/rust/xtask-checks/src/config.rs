@@ -35,6 +35,12 @@ pub struct Config {
     /// Whether repeated constant constructor and struct-literal values are reported.
     pub check_repeated_values: bool,
 
+    /// Whether literal `matches!` guard lists are checked as mapping tables.
+    pub check_matches_guards: bool,
+
+    /// Whether hand-written layout tables paired with positional reads are reported.
+    pub check_layout_tables: bool,
+
     /// Occurrences that trigger a repeated-value finding at the default file threshold.
     pub repeated_value_min_occurrences: usize,
 
@@ -64,6 +70,8 @@ impl Default for Config {
             scalability_exempt_prefixes: Vec::new(),
             check_api: true,
             check_repeated_values: true,
+            check_matches_guards: true,
+            check_layout_tables: true,
             repeated_value_min_occurrences: 4,
             repeated_value_min_files: 2,
             repeated_value_cross_file_occurrences: 3,

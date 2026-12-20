@@ -85,7 +85,11 @@ impl<'a> Check<'a> {
             failures: Vec::new(),
             windows: HashMap::new(),
             reported: HashSet::new(),
-            shadows: shadows::Scanner::new(&config.generated_spellings),
+            shadows: shadows::Scanner::configured(
+                &config.generated_spellings,
+                config.check_matches_guards,
+                config.check_layout_tables,
+            ),
             repeated: repeated::Scanner::new(config),
         }
     }
