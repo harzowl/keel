@@ -11,3 +11,131 @@ Bounded services, workers and queues have explicit shutdown, join and cancellati
 ## Do not expose implementation constants
 
 Defaults, retry counts, queue capacities, cache limits, timeouts, tuning values, layout facts and internal asset paths stay private to their owner or behind owner methods. Expose behavior, a defaulted builder, a `Default` policy or metrics instead. Do not expose free public constants. Type-owned associated constants are limited to immutable value identities such as `ZERO`, `IDENTITY`, `ALL`, generated metadata and wire signatures.
+
+## Cohesive state ownership
+
+A type owns one cohesive responsibility: its fields and methods change for one reason and serve one lifecycle, caller or mechanism. Field count is not a finding. Split when a field group has its own operations, invariants, caller or test seam; keep a large type together when its fields form one record, configuration or cohesive mechanism.
+
+- **Coupled state shares one owner.** Fields that must be validated, updated, reset or defaulted together stay private in one owner whose transitions enforce every cross-field invariant. Callers do not mutate a subset or reconstruct the state inline. Model exclusive lifecycle modes and their payload in one enum or state type rather than parallel `Option`, boolean or flag fields; follow [Rust style](../rust/style.md#rust-style) for closed sets and named structures.
+- **Resources and logical state have separate owners.** Threads, handles, queues, locks, files and cleanup duties have one lifecycle owner. Mutable progress or domain state belongs in a separate owner when it has a different lifetime or no cleanup duty. `Drop` or shutdown touches only the resources the type owns; follow [service lifecycle and APIs](#service-lifecycle-and-apis).
+- **Immutable policy stays separate from runtime state.** Configuration, limits, tuning and policy fixed at construction stay separate from counters, cursors, generations, phases and errors that change during use. Resets, snapshots and transitions operate on runtime state rather than copying or reconstructing policy values; follow [service defaults belong behind a builder](#service-defaults-belong-behind-a-builder).
+- **Coordinators compose owners.** A coordinator may own handles to sub-owners and sequence their calls, but it must not expose mutable access to sub-owner fields or duplicate their transition logic. Expose narrow operations or immutable snapshots instead.
+- **Do not extract passive field bags.** Name an independent operation or invariant enforced by the extracted owner, and show that the owner can be tested without constructing the parent's resources. A wrapper with exposed fields and no behavior is not a real split.
+- **Review:** name the type's single responsibility and show its field groups do not have independent reasons to change; point to the one place enforcing each cross-field invariant; list every field touched by `Drop` or shutdown; identify fields that never mutate after construction; and name an independent operation for each split owner. Manual review only: there is no numeric field-count check.
+
+### Ownership examples
+
+Separate worker resources from request state:
+
+```rust
+struct RequestState {
+    key: Option<Key>,
+    generation: u64,
+    retries: u32,
+    last_error: Option<String>,
+    phase: Phase,
+}
+
+struct Service {
+    policy: ServicePolicy,
+    state: RequestState,
+    worker: Worker,
+    mailbox: Mailbox,
+}
+```
+
+`RequestState` owns its transitions and invariants and can be tested without starting a worker. `Service` sequences state changes and resource calls; `Drop` stops and releases only the worker and mailbox.
+
+Split indexed stores out of an aggregate facade:
+
+```rust
+struct CellStore {
+    cells: Arena<Cell>,
+    by_form: HashMap<FormHandle, CellHandle>,
+    grid_cells: HashMap<GridKey, Vec<CellHandle>>,
+}
+
+struct GameData {
+    cells: CellStore,
+    references: ReferenceStore,
+}
+```
+
+Each store owns its arena, lookup and indexes together. The aggregate delegates to the store instead of reimplementing index maintenance or exposing mutable index fields.
+
+Separate a session coordinator from focused player and clock owners:
+
+```rust
+struct PlayerState {
+    cell: CellHandle,
+    character: Character,
+    rotation: Rotation,
+}
+
+struct SessionClock {
+    game_hour: f32,
+    days_passed: u32,
+    play_time: f64,
+}
+
+struct GameSession {
+    player: PlayerState,
+    clock: SessionClock,
+    weather: WeatherState,
+    script: ScriptRuntime,
+}
+```
+
+`GameSession::step` remains the coordinator; pure player and clock transitions can be tested without constructing the world and physics.
+
+Separate immutable policy from mutable runtime state:
+
+```rust
+struct WorkerPolicy {
+    capacity: usize,
+    timeout: Duration,
+    max_retries: u32,
+}
+
+struct WorkerState {
+    retries: u32,
+    last_error: Option<String>,
+}
+
+struct Worker {
+    policy: WorkerPolicy,
+    state: WorkerState,
+}
+```
+
+Model exclusive modes with their payload in one state value:
+
+```rust
+enum TransferState {
+    Idle,
+    Active { progress: f32 },
+    Completed(Result),
+    Failed(Error),
+}
+```
+
+### Valid non-splits
+
+- **Data snapshot:** a resolved per-frame record such as `FrameLook` is one value, not a state machine.
+- **Assembled output record:** a scene snapshot, extraction result or load content record may stay flat when its fields are consumed together.
+- **Metrics record:** counters with one responsibility such as `LoadStats` stay together.
+- **Configuration or data record:** a settings struct or transfer object is one cohesive value.
+- **Already composed owner:** an editor or runtime state that owns input, output, history, camera, timing and HUD owners is the desired shape.
+- **Cohesive private state machine:** a simulation state may have many fields when all transitions and invariants have one authority.
+- **Generated parameter bundle:** a query or request bundle generated by a framework is not owned mutable state.
+- **One-time initialization:** a constructor may write several `None` or `0` fields for one private state value; only repeated cross-call updates or missing invariants are findings.
+
+Invalid extraction:
+
+```rust
+// Bad: only field count was reduced; the wrapper owns no behavior or invariant.
+pub(crate) struct WorkerFields {
+    pub(crate) retries: u32,
+    pub(crate) last_error: Option<String>,
+}
+```
