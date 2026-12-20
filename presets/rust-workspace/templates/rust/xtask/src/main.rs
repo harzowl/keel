@@ -4,7 +4,7 @@
 
 use std::path::{Path, PathBuf};
 
-use agent_rules_checks::Config;
+use repo_kit_checks::Config;
 
 /// Entry point for the repository `xtask` runner.
 fn main() -> std::process::ExitCode {
@@ -26,7 +26,7 @@ fn check() -> std::process::ExitCode {
         roots: roots(),
         ..Config::default()
     };
-    let failures = agent_rules_checks::check(&config);
+    let failures = repo_kit_checks::check(&config);
 
     if failures.is_empty() {
         println!("xtask check: ok");

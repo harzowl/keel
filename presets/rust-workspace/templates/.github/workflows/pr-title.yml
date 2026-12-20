@@ -10,4 +10,4 @@ permissions:
 jobs:
   title:
     name: Title
-    uses: harzowl/agent-rules/.github/workflows/pr-title.yml@{{AGENT_RULES_REF}}
+    uses: harzowl/repo-kit/.github/workflows/pr-title.yml@{{REPO_KIT_REF}}

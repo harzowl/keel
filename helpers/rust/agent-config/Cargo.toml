@@ -4,7 +4,7 @@ version = "0.1.0"
 edition = "2024"
 rust-version = "1.88"
 license = "MIT"
-repository = "https://github.com/harzowl/agent-rules"
+repository = "https://github.com/harzowl/repo-kit"
 description = "Schema-generated TOML, CLI and environment configuration."
 
 [dependencies]

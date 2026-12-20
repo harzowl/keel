@@ -8,8 +8,8 @@ fi
 
 preset=$1
 shift
-submodule_path=docs/agent-rules
-url=https://github.com/harzowl/agent-rules.git
+submodule_path=docs/repo-kit
+url=https://github.com/harzowl/repo-kit.git
 
 while [ "$#" -gt 0 ]; do
     case "$1" in
@@ -65,7 +65,7 @@ rev=$(git -C "$submodule_path" rev-parse HEAD)
 section_tmp=$(mktemp)
 trap 'rm -f "$section_tmp"' EXIT HUP INT TERM
 
-sed "s|{{AGENT_RULES_REF}}|$rev|g; s|{{AGENT_RULES_PATH}}|$submodule_path|g" \
+sed "s|{{REPO_KIT_REF}}|$rev|g; s|{{REPO_KIT_PATH}}|$submodule_path|g" \
     "$preset_dir/AGENTS.section.md" >"$section_tmp"
 python3 "$script_dir/merge_agents.py" "$target/AGENTS.md" "$section_tmp"
 
@@ -86,7 +86,7 @@ copy_template() {
         # shellcheck disable=SC2086
         python3 "$script_dir/render_flake.py" "$source" "$dest" $languages
     else
-        sed "s|{{AGENT_RULES_REF}}|$rev|g; s|{{AGENT_RULES_PATH}}|$submodule_path|g" \
+        sed "s|{{REPO_KIT_REF}}|$rev|g; s|{{REPO_KIT_PATH}}|$submodule_path|g" \
             "$source" >"$dest"
     fi
     if [ -x "$source" ]; then
@@ -125,7 +125,7 @@ for source in "$repo_root/helpers/shell/hooks"/*; do
         continue
     fi
     mkdir -p "$target/.githooks"
-    sed "s|{{AGENT_RULES_REF}}|$rev|g; s|{{AGENT_RULES_PATH}}|$submodule_path|g" \
+    sed "s|{{REPO_KIT_REF}}|$rev|g; s|{{REPO_KIT_PATH}}|$submodule_path|g" \
         "$source" >"$dest"
     if [ -x "$source" ]; then
         chmod +x "$dest"
@@ -161,5 +161,5 @@ if [ "$current_hooks" != ".githooks" ]; then
     fi
 fi
 
-echo "agent-rules bootstrap complete for preset '$preset' at $rev"
+echo "repo-kit bootstrap complete for preset '$preset' at $rev"
 echo "review and commit the new files and submodule pointer"
