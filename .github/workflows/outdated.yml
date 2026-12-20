@@ -26,6 +26,11 @@ jobs:
         with:
           submodules: false
 
+      - name: Initialize repo-kit submodule
+        env:
+          SUBMODULE_PATH: ${{ inputs.submodule_path }}
+        run: git submodule update --init --recursive "$SUBMODULE_PATH"
+
       - name: Open or update outdated pin issue
         env:
           GH_TOKEN: ${{ github.token }}
@@ -39,20 +44,32 @@ jobs:
             exit 1
           fi
           upstream=$(git ls-remote "https://github.com/$REPO_KIT_REPO.git" refs/heads/main | awk 'NR == 1 { print $1 }')
-          if [ "$pinned" = "$upstream" ]; then
-            echo "repo-kit pin is current"
+          pin_stale=0
+          if [ "$pinned" != "$upstream" ]; then
+            pin_stale=1
+          fi
+          drift=0
+          drift_output=$(python3 "$SUBMODULE_PATH/helpers/python/template_sync.py" sync --check --root "$PWD" 2>&1) || drift=1
+          if [ "$pin_stale" -eq 0 ] && [ "$drift" -eq 0 ]; then
+            echo "repo-kit pin and managed templates are current"
             exit 0
           fi
-          changed=$(gh api "repos/$REPO_KIT_REPO/compare/$pinned...$upstream" --jq '.commits | length' 2>/dev/null || echo "unknown")
-          list=$(gh api "repos/$REPO_KIT_REPO/compare/$pinned...$upstream" --jq '.commits[].commit.message' 2>/dev/null | head -20 || true)
           {
-            printf '%s\n\n' "The pinned submodule \`$SUBMODULE_PATH\` is at \`$pinned\`, but \`$REPO_KIT_REPO\` main is at \`$upstream\`. It is $changed commit(s) ahead."
-            printf '%s\n\n' "Run \`helpers/shell/repo-kit update\` and commit the bump."
-            printf '%s\n' "Commits:"
-            printf '```text\n%s\n```\n' "$list"
+            if [ "$pin_stale" -eq 1 ]; then
+              changed=$(gh api "repos/$REPO_KIT_REPO/compare/$pinned...$upstream" --jq '.commits | length' 2>/dev/null || echo "unknown")
+              list=$(gh api "repos/$REPO_KIT_REPO/compare/$pinned...$upstream" --jq '.commits[].commit.message' 2>/dev/null | head -20 || true)
+              printf '%s\n\n' "The pinned submodule \`$SUBMODULE_PATH\` is at \`$pinned\`, but \`$REPO_KIT_REPO\` main is at \`$upstream\`. It is $changed commit(s) ahead."
+              printf '%s\n' "Commits:"
+              printf '```text\n%s\n```\n\n' "$list"
+            fi
+            if [ "$drift" -eq 1 ]; then
+              printf '%s\n' "Managed templates are out of date with the pinned repo-kit revision:"
+              printf '```text\n%s\n```\n\n' "$drift_output"
+            fi
+            printf '%s\n' "Run \`helpers/shell/repo-kit update\` (including template sync) and commit the bump."
           } > body.md
-          title="Update repo-kit pin"
-          number=$(gh issue list --state open --search "$title in:title" --json number --jq '.[0].number // empty')
+          title="Update repo-kit pin and managed templates"
+          number=$(gh issue list --state open --search "repo-kit pin in:title" --json number --jq '.[0].number // empty')
           if [ -n "$number" ]; then
             gh issue edit "$number" --title "$title" --body-file body.md
           else

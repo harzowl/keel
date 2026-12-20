@@ -2,6 +2,4 @@
 set -eu
 
 root=$(git rev-parse --show-toplevel)
-cd "$root"
-
-docs/repo-kit/helpers/shell/repo-kit check-push
+exec "$root/{{REPO_KIT_PATH}}/helpers/shell/repo-kit" check-push

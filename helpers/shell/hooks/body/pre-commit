@@ -1,0 +1,20 @@
+#!/usr/bin/env sh
+set -eu
+
+root=$(git rev-parse --show-toplevel)
+cd "$root"
+
+if [ -z "${IN_NIX_SHELL:-}" ] && command -v nix >/dev/null 2>&1 && [ -f flake.nix ]; then
+    exec nix --extra-experimental-features 'nix-command flakes' develop --command "$0" "$@"
+fi
+
+staged=$(git diff --cached --name-only --diff-filter=ACM)
+
+tools/format.sh
+
+if [ -n "$staged" ]; then
+    # shellcheck disable=SC2086
+    git add -- $staged
+fi
+
+tools/check.sh

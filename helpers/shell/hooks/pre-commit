@@ -1,17 +1,5 @@
 #!/usr/bin/env sh
 set -eu
 
-if [ -z "${IN_NIX_SHELL:-}" ] && command -v nix >/dev/null 2>&1 && [ -f flake.nix ]; then
-    exec nix --extra-experimental-features 'nix-command flakes' develop --command "$0" "$@"
-fi
-
-staged=$(git diff --cached --name-only --diff-filter=ACM)
-
-tools/format.sh
-
-if [ -n "$staged" ]; then
-    # shellcheck disable=SC2086
-    git add -- $staged
-fi
-
-tools/check.sh
+root=$(git rev-parse --show-toplevel)
+exec "$root/{{REPO_KIT_PATH}}/helpers/shell/hooks/body/pre-commit" "$@"
