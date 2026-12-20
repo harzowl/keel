@@ -9,11 +9,14 @@ fi
 path=docs/repo-kit
 protected_branches="main master"
 branch_pattern='^(build|chore|ci|docs|feat|fix|perf|refactor|research|style|test)/[0-9]+-[a-z0-9][a-z0-9._-]*$'
+script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 
 case "$command" in
     consumers | rollout)
-        script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
         exec python3 "$script_dir/../python/consumer_rollout.py" "$command" "$@"
+        ;;
+    sync)
+        exec python3 "$script_dir/../python/template_sync.py" "$command" "$@"
         ;;
 esac
 
@@ -22,14 +25,14 @@ while [ "$#" -gt 0 ]; do
         --path)
             shift
             if [ "$#" -eq 0 ]; then
-                echo "usage: repo-kit [status|update|check-push|check-refs|consumers|rollout] [--path PATH]" >&2
+                echo "usage: repo-kit [status|update|check-push|check-refs|consumers|rollout|sync] [--path PATH]" >&2
                 exit 2
             fi
             path=$1
             shift
             ;;
         *)
-            echo "usage: repo-kit [status|update|check-push|check-refs|consumers|rollout] [--path PATH]" >&2
+            echo "usage: repo-kit [status|update|check-push|check-refs|consumers|rollout|sync] [--path PATH]" >&2
             exit 2
             ;;
     esac
@@ -149,6 +152,14 @@ case "$command" in
             echo "repo-kit: run helpers/shell/repo-kit update and commit the workflow pins" >&2
             status=1
         fi
+        if [ -f .repo-kit.toml ]; then
+            if ! template_output=$(python3 "$script_dir/../python/template_sync.py" sync --check --root "$root" 2>&1); then
+                echo "repo-kit: managed template drift" >&2
+                printf '%s\n' "$template_output" | sed 's/^/repo-kit: /' >&2
+                echo "repo-kit: run helpers/shell/repo-kit update to sync templates" >&2
+                status=1
+            fi
+        fi
         if [ "$status" -eq 0 ]; then
             echo "repo-kit: up to date ($pinned)"
         fi
@@ -159,8 +170,13 @@ case "$command" in
         new=$(git -C "$path" rev-parse HEAD)
         git add "$path"
         rewrite_workflow_pins "$new"
+        if [ -f .repo-kit.toml ]; then
+            python3 "$script_dir/../python/template_sync.py" sync --root "$root"
+        else
+            echo "repo-kit: no .repo-kit.toml; run bootstrap to create the managed template manifest"
+        fi
         echo "repo-kit: updated to $new"
-        echo "repo-kit: review and commit the submodule and workflow bump"
+        echo "repo-kit: review and commit the submodule, workflow and template bump"
         ;;
     check-push)
         if [ "$pinned" = "$upstream" ]; then
@@ -172,7 +188,7 @@ case "$command" in
         exit 1
         ;;
     *)
-        echo "usage: repo-kit [status|update|check-push] [--path PATH]" >&2
+        echo "usage: repo-kit [status|update|check-push|check-refs|consumers|rollout|sync] [--path PATH]" >&2
         exit 2
         ;;
 esac

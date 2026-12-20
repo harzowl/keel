@@ -49,6 +49,8 @@ fi
 
 target=$(git rev-parse --show-toplevel)
 cd "$target"
+managed_tmp=$(mktemp)
+repo_owned_tmp=$(mktemp)
 
 if [ -e "$submodule_path/.git" ] || [ -f "$submodule_path/.git" ]; then
     git submodule update --init --recursive "$submodule_path"
@@ -63,7 +65,7 @@ fi
 
 rev=$(git -C "$submodule_path" rev-parse HEAD)
 section_tmp=$(mktemp)
-trap 'rm -f "$section_tmp"' EXIT HUP INT TERM
+trap 'rm -f "$section_tmp" "$managed_tmp" "$repo_owned_tmp"' EXIT HUP INT TERM
 
 sed "s|{{REPO_KIT_REF}}|$rev|g; s|{{REPO_KIT_PATH}}|$submodule_path|g" \
     "$preset_dir/AGENTS.section.md" >"$section_tmp"
@@ -78,6 +80,7 @@ copy_template() {
 
     if [ -e "$dest" ]; then
         echo "skip existing $rel"
+        echo "$rel" >>"$repo_owned_tmp"
         return 0
     fi
 
@@ -92,6 +95,7 @@ copy_template() {
     if [ -x "$source" ]; then
         chmod +x "$dest"
     fi
+    echo "$rel" >>"$managed_tmp"
     echo "created $rel"
 }
 
@@ -122,6 +126,7 @@ for source in "$repo_root/helpers/shell/hooks"/*; do
     dest="$target/.githooks/$(basename -- "$source")"
     if [ -e "$dest" ]; then
         echo "skip existing .githooks/$(basename -- "$source")"
+        echo ".githooks/$(basename -- "$source")" >>"$repo_owned_tmp"
         continue
     fi
     mkdir -p "$target/.githooks"
@@ -130,6 +135,7 @@ for source in "$repo_root/helpers/shell/hooks"/*; do
     if [ -x "$source" ]; then
         chmod +x "$dest"
     fi
+    echo ".githooks/$(basename -- "$source")" >>"$managed_tmp"
     echo "created .githooks/$(basename -- "$source")"
 done
 
@@ -138,17 +144,22 @@ for source in "$repo_root/ci/github/ISSUE_TEMPLATE"/*; do
     dest="$target/.github/ISSUE_TEMPLATE/$(basename -- "$source")"
     if [ -e "$dest" ]; then
         echo "skip existing .github/ISSUE_TEMPLATE/$(basename -- "$source")"
+        echo ".github/ISSUE_TEMPLATE/$(basename -- "$source")" >>"$repo_owned_tmp"
         continue
     fi
     mkdir -p "$target/.github/ISSUE_TEMPLATE"
     cp "$source" "$dest"
+    echo ".github/ISSUE_TEMPLATE/$(basename -- "$source")" >>"$managed_tmp"
     echo "created .github/ISSUE_TEMPLATE/$(basename -- "$source")"
 done
 
 if [ ! -e "$target/.github/PULL_REQUEST_TEMPLATE.md" ]; then
     mkdir -p "$target/.github"
     cp "$repo_root/ci/github/PULL_REQUEST_TEMPLATE.md" "$target/.github/PULL_REQUEST_TEMPLATE.md"
+    echo ".github/PULL_REQUEST_TEMPLATE.md" >>"$managed_tmp"
     echo "created .github/PULL_REQUEST_TEMPLATE.md"
+else
+    echo ".github/PULL_REQUEST_TEMPLATE.md" >>"$repo_owned_tmp"
 fi
 
 current_hooks=$(git config --get core.hooksPath || true)
@@ -159,6 +170,20 @@ if [ "$current_hooks" != ".githooks" ]; then
     else
         echo "note: core.hooksPath is '$current_hooks'; leaving it unchanged" >&2
     fi
+fi
+
+if [ ! -f "$target/.repo-kit.toml" ]; then
+    python3 "$submodule_path/helpers/python/template_sync.py" init \
+        --root "$target" \
+        --preset "$preset" \
+        --submodule "$submodule_path" \
+        --revision "$rev" \
+        --languages "$languages" \
+        --managed-file "$managed_tmp" \
+        --repo-owned-file "$repo_owned_tmp"
+    echo "created .repo-kit.toml"
+else
+    python3 "$submodule_path/helpers/python/template_sync.py" sync --root "$target"
 fi
 
 echo "repo-kit bootstrap complete for preset '$preset' at $rev"

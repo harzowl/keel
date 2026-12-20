@@ -16,6 +16,7 @@ import rule_checklist  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 REMINDER = REPO_ROOT / "helpers" / "shell" / "agent-reminder.sh"
+SHARED_CHECK = REPO_ROOT / "helpers" / "shell" / "check.sh"
 TEMPLATE_CHECK = (
     REPO_ROOT / "presets" / "rust-workspace" / "templates" / "tools" / "check.sh"
 )
@@ -113,9 +114,22 @@ class AgentReminderTests(unittest.TestCase):
             capture_output=True,
         )
         (root / "tools").mkdir(parents=True)
-        shutil.copy2(TEMPLATE_CHECK, root / "tools" / "check.sh")
+
+        template = TEMPLATE_CHECK.read_text(encoding="utf-8").replace(
+            "{{REPO_KIT_PATH}}", "docs/repo-kit"
+        )
+
+        (root / "tools" / "check.sh").write_text(template, encoding="utf-8")
         write_executable(
             root / "tools" / "format.sh",
+            "#!/usr/bin/env sh\nexit 0\n",
+        )
+        write_executable(
+            root / "docs" / "repo-kit" / "helpers" / "shell" / "check.sh",
+            SHARED_CHECK.read_text(encoding="utf-8"),
+        )
+        write_executable(
+            root / "docs" / "repo-kit" / "helpers" / "shell" / "format.sh",
             "#!/usr/bin/env sh\nexit 0\n",
         )
 

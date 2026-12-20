@@ -15,4 +15,6 @@ Language-specific files are added only when their markers are present:
 - Python: the `ruff` formatter;
 - C/C++: the C/C++ compiler, plus `cmake`, `gnumake` or `meson` and `ninja` when their build files exist.
 
-The tests workflow is omitted for C/C++ and Python until the repository has a test command, because guessing one would document behaviour that does not exist. Templates are copied only when the target path does not already exist. Existing files are never overwritten. The managed block in `AGENTS.md` is replaced on re-runs.
+The tests workflow is omitted for C/C++ and Python until the repository has a test command, because guessing one would document behaviour that does not exist.
+
+Bootstrap records the preset, detected languages, managed files, repo-owned existing files and local hook paths in `.repo-kit.toml`. Preset wrappers such as `tools/check.sh`, `tools/format.sh`, `tools/check-rust.sh` and hooks are thin shims over `docs/repo-kit/helpers/...`; repository-specific steps belong in `.repo-kit/checks.d/*.sh` or the manifest configuration. `docs/repo-kit/helpers/shell/repo-kit sync` updates managed templates with a previous/new render and `git merge-file` for locally modified files, refreshes the managed `AGENTS.md` block and reports kept and conflicted paths. `sync --check` reports drift without writing. Existing consumers migrate by running bootstrap once to classify existing files, moving local customization into local hooks or configuration, then committing the sync result.

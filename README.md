@@ -72,16 +72,22 @@ From the root of a consumer repository, run the bootstrap script from a checkout
 bash path/to/repo-kit/bootstrap/bootstrap.sh rust-workspace
 ```
 
-Bootstrap adds this repository as a submodule at `docs/repo-kit`, writes the managed `AGENTS.md` section, copies missing preset templates, installs missing hooks and sets `core.hooksPath` only when the repository does not already configure it.
+Bootstrap adds this repository as a submodule at `docs/repo-kit`, writes the managed `AGENTS.md` section, copies missing preset templates, installs missing hooks, sets `core.hooksPath` only when the repository does not already configure it and creates `.repo-kit.toml` recording the preset, template variables, managed files, repo-owned files and local hook paths. Existing files are classified as repo-owned during bootstrap; move local customization into `.repo-kit.toml` or `.repo-kit/checks.d/` before marking them managed.
 
 Rules are edited in this repository. A consumer session that finds a general rule adds it here and updates its pin; see `rules/general/rule-placement.md`.
 
-The consumer helper reports whether the pinned submodule is current:
+The consumer helper reports pin and template status and synchronizes both:
 
 ```sh
 docs/repo-kit/helpers/shell/repo-kit status
+docs/repo-kit/helpers/shell/repo-kit sync
+docs/repo-kit/helpers/shell/repo-kit sync --check
 docs/repo-kit/helpers/shell/repo-kit update
 ```
+
+`repo-kit update` advances the submodule, rewrites shared workflow pins and runs `repo-kit sync`. Sync renders the previous and new templates with the manifest variables, updates unchanged managed files, keeps local-only edits, three-way merges files changed on both sides with `git merge-file`, refreshes the managed `AGENTS.md` block and reports every created, updated, kept and conflicted path. Conflicts leave markers and exit nonzero. `sync --check` reports drift without writing; `status` and the scheduled outdated workflow report template drift alongside pin lag.
+
+Existing consumers migrate once by running bootstrap to create `.repo-kit.toml`, reviewing the managed versus repo-owned classification, moving local customizations into local hooks or configuration and then committing the first `repo-kit sync` result. Shared shims keep repository wrappers thin: `tools/check.sh`, `tools/format.sh`, `tools/check-rust.sh` and hooks delegate to `docs/repo-kit/helpers/...`; local checks live in `.repo-kit/checks.d/*.sh`.
 
 The pre-push hook calls `helpers/shell/repo-kit check-push`. That shared helper blocks pushes to protected branches (`main`/`master`), rejects branches that do not match `<type>/<issue>-<slug>`, blocks a stale repo-kit pin, and refuses to pass when the upstream ref cannot be read.
 
