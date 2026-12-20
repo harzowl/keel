@@ -33,3 +33,5 @@ cargo run --quiet --manifest-path "$rust_manifest" -- check \
     --root helpers/rust/xtask-checks/src \
     --root helpers/rust/agent-config/src \
     --root helpers/rust/agent-config-derive/src
+
+helpers/shell/agent-reminder.sh

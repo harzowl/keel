@@ -13,3 +13,5 @@ python3 docs/repo-kit/helpers/cpp/style_check.py --root .
 if [ -x tools/check-rust.sh ]; then
     tools/check-rust.sh
 fi
+
+docs/repo-kit/helpers/shell/agent-reminder.sh
