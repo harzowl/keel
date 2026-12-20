@@ -84,8 +84,14 @@ def write_manifest(root: Path, manifest: Manifest) -> None:
         ("local_hooks", manifest.local_hooks),
     ):
         rendered = ", ".join(_toml_string(item) for item in value)
+        inline = f"{key} = [{rendered}]"
 
-        lines.append(f"{key} = [{rendered}]")
+        if len(inline) <= 80:
+            lines.append(inline)
+        else:
+            lines.append(f"{key} = [")
+            lines.extend(f"  {_toml_string(item)}," for item in value)
+            lines.append("]")
 
     (root / MANIFEST_NAME).write_text("\n".join(lines) + "\n", encoding="utf-8")
 
