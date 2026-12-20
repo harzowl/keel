@@ -1,16 +1,16 @@
-name: Outdated agent-rules pin
+name: Outdated repo-kit pin
 
 on:
   workflow_call:
     inputs:
       submodule_path:
-        description: Path of the agent-rules git submodule
+        description: Path of the repo-kit git submodule
         type: string
-        default: "docs/agent-rules"
-      agent_rules_repo:
-        description: GitHub repository that owns agent-rules
+        default: "docs/repo-kit"
+      repo_kit_repo:
+        description: GitHub repository that owns repo-kit
         type: string
-        default: "harzowl/agent-rules"
+        default: "harzowl/repo-kit"
 
 permissions:
   contents: read
@@ -30,7 +30,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           SUBMODULE_PATH: ${{ inputs.submodule_path }}
-          AGENT_RULES_REPO: ${{ inputs.agent_rules_repo }}
+          REPO_KIT_REPO: ${{ inputs.repo_kit_repo }}
         run: |
           set -eu
           pinned=$(git ls-tree HEAD -- "$SUBMODULE_PATH" | awk '$2 == "commit" { print $3 }')
@@ -38,20 +38,20 @@ jobs:
             echo "no gitlink at $SUBMODULE_PATH"
             exit 1
           fi
-          upstream=$(git ls-remote "https://github.com/$AGENT_RULES_REPO.git" refs/heads/main | awk 'NR == 1 { print $1 }')
+          upstream=$(git ls-remote "https://github.com/$REPO_KIT_REPO.git" refs/heads/main | awk 'NR == 1 { print $1 }')
           if [ "$pinned" = "$upstream" ]; then
-            echo "agent-rules pin is current"
+            echo "repo-kit pin is current"
             exit 0
           fi
-          changed=$(gh api "repos/$AGENT_RULES_REPO/compare/$pinned...$upstream" --jq '.commits | length' 2>/dev/null || echo "unknown")
-          list=$(gh api "repos/$AGENT_RULES_REPO/compare/$pinned...$upstream" --jq '.commits[].commit.message' 2>/dev/null | head -20 || true)
+          changed=$(gh api "repos/$REPO_KIT_REPO/compare/$pinned...$upstream" --jq '.commits | length' 2>/dev/null || echo "unknown")
+          list=$(gh api "repos/$REPO_KIT_REPO/compare/$pinned...$upstream" --jq '.commits[].commit.message' 2>/dev/null | head -20 || true)
           {
-            printf '%s\n\n' "The pinned submodule \`$SUBMODULE_PATH\` is at \`$pinned\`, but \`$AGENT_RULES_REPO\` main is at \`$upstream\`. It is $changed commit(s) ahead."
-            printf '%s\n\n' "Run \`helpers/shell/agent-rules update\` and commit the bump."
+            printf '%s\n\n' "The pinned submodule \`$SUBMODULE_PATH\` is at \`$pinned\`, but \`$REPO_KIT_REPO\` main is at \`$upstream\`. It is $changed commit(s) ahead."
+            printf '%s\n\n' "Run \`helpers/shell/repo-kit update\` and commit the bump."
             printf '%s\n' "Commits:"
             printf '```text\n%s\n```\n' "$list"
           } > body.md
-          title="Update agent-rules pin"
+          title="Update repo-kit pin"
           number=$(gh issue list --state open --search "$title in:title" --json number --jq '.[0].number // empty')
           if [ -n "$number" ]; then
             gh issue edit "$number" --title "$title" --body-file body.md

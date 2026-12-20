@@ -1,4 +1,4 @@
-name: Outdated agent-rules pin
+name: Outdated repo-kit pin
 
 on:
   schedule:
@@ -12,4 +12,4 @@ permissions:
 jobs:
   outdated:
     name: Outdated
-    uses: harzowl/agent-rules/.github/workflows/outdated.yml@{{AGENT_RULES_REF}}
+    uses: harzowl/repo-kit/.github/workflows/outdated.yml@{{REPO_KIT_REF}}

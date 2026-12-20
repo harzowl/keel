@@ -38,7 +38,7 @@ strip = "symbols"
 
 ## Workspace checks
 
-- Run the shared repository check from a root `xtask` crate when the workspace needs project-local checks, generated-reference checks or multiple source roots. Keep project-local API rules there and delegate shared source, documentation and scalability rules to `agent-rules-checks`.
+- Run the shared repository check from a root `xtask` crate when the workspace needs project-local checks, generated-reference checks or multiple source roots. Keep project-local API rules there and delegate shared source, documentation and scalability rules to `repo-kit-checks`.
 - Add `.cargo/config.toml` with an `xtask` alias for `cargo run --package xtask --` when the workspace uses an `xtask` runner.
 - On Linux GNU targets, configure packed relative relocations in `.cargo/config.toml` with `rustflags = ["-C", "link-arg=-Wl,-z,pack-relative-relocs"]` under `cfg(all(target_os = "linux", target_env = "gnu"))`. Document the minimum glibc and binutils requirement; do not enable it for musl or non-GNU targets.
 - Commit a `deny.toml` policy that denies wildcards and unknown registries or git sources, tracks advisories explicitly, and allows only licenses compatible with the repository license. Do not rely on per-developer cargo-deny defaults.

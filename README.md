@@ -2,7 +2,7 @@
 
 Shared agent rules, enforcement helpers, reusable CI and bootstrap presets for repositories that want consistent working rules.
 
-`agent-rules` is the canonical home for general rules. A consumer repository keeps only rules that depend on a fact unique to that repository and links the rest from here.
+`repo-kit` is the canonical home for general rules. A consumer repository keeps only rules that depend on a fact unique to that repository and links the rest from here.
 
 ## Layout
 
@@ -19,21 +19,21 @@ Shared agent rules, enforcement helpers, reusable CI and bootstrap presets for r
 From the root of a consumer repository, run the bootstrap script from a checkout of this repository:
 
 ```sh
-bash path/to/agent-rules/bootstrap/bootstrap.sh rust-workspace
+bash path/to/repo-kit/bootstrap/bootstrap.sh rust-workspace
 ```
 
-Bootstrap adds this repository as a submodule at `docs/agent-rules`, writes the managed `AGENTS.md` section, copies missing preset templates, installs missing hooks and sets `core.hooksPath` only when the repository does not already configure it.
+Bootstrap adds this repository as a submodule at `docs/repo-kit`, writes the managed `AGENTS.md` section, copies missing preset templates, installs missing hooks and sets `core.hooksPath` only when the repository does not already configure it.
 
 Rules are edited in this repository. A consumer session that finds a general rule adds it here and updates its pin; see `rules/general/rule-placement.md`.
 
 The consumer helper reports whether the pinned submodule is current:
 
 ```sh
-docs/agent-rules/helpers/shell/agent-rules status
-docs/agent-rules/helpers/shell/agent-rules update
+docs/repo-kit/helpers/shell/repo-kit status
+docs/repo-kit/helpers/shell/repo-kit update
 ```
 
-The pre-push hook calls `helpers/shell/agent-rules check-push`. That shared helper blocks pushes to protected branches (`main`/`master`), rejects branches that do not match `<type>/<issue>-<slug>`, blocks a stale agent-rules pin, and refuses to pass when the upstream ref cannot be read.
+The pre-push hook calls `helpers/shell/repo-kit check-push`. That shared helper blocks pushes to protected branches (`main`/`master`), rejects branches that do not match `<type>/<issue>-<slug>`, blocks a stale repo-kit pin, and refuses to pass when the upstream ref cannot be read.
 
 ## Self-hosting
 

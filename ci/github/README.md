@@ -10,7 +10,7 @@ GitHub requires reusable workflows to live under `.github/workflows/`, so the ca
 - `outdated.yml`
 - `labels.yml`
 
-Consumers call them with `uses: harzowl/agent-rules/.github/workflows/<name>@<pinned-ref>`.
+Consumers call them with `uses: harzowl/repo-kit/.github/workflows/<name>@<pinned-ref>`.
 
 This folder holds the rest of the GitHub-facing material: issue templates, the pull request template and the composite action for installing formatting tools. Bootstrap copies issue templates only into repositories that do not already have their own.
 

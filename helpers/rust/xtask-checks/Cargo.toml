@@ -1,11 +1,11 @@
 [package]
-name = "agent-rules-checks"
+name = "repo-kit-checks"
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.88"
 license = "MIT"
-repository = "https://github.com/harzowl/agent-rules"
-description = "Shared Rust repository checks for agent-rules consumers."
+repository = "https://github.com/harzowl/repo-kit"
+description = "Shared Rust repository checks for repo-kit consumers."
 
 [dependencies]
 proc-macro2 = { version = "1.0.107", features = ["span-locations"] }

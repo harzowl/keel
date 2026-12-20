@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests for the shared agent-rules shell helper."""
+"""Tests for the shared repo-kit shell helper."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-HELPER = REPO_ROOT / "helpers" / "shell" / "agent-rules"
+HELPER = REPO_ROOT / "helpers" / "shell" / "repo-kit"
 ZERO = "0" * 40
 
 

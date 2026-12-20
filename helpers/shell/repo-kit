@@ -6,7 +6,7 @@ if [ "$#" -gt 0 ]; then
     shift
 fi
 
-path=docs/agent-rules
+path=docs/repo-kit
 protected_branches="main master"
 branch_pattern='^(build|chore|ci|docs|feat|fix|perf|refactor|research|style|test)/[0-9]+-[a-z0-9][a-z0-9._-]*$'
 
@@ -15,14 +15,14 @@ while [ "$#" -gt 0 ]; do
         --path)
             shift
             if [ "$#" -eq 0 ]; then
-                echo "usage: agent-rules [status|update|check-push|check-refs] [--path PATH]" >&2
+                echo "usage: repo-kit [status|update|check-push|check-refs] [--path PATH]" >&2
                 exit 2
             fi
             path=$1
             shift
             ;;
         *)
-            echo "usage: agent-rules [status|update|check-push|check-refs] [--path PATH]" >&2
+            echo "usage: repo-kit [status|update|check-push|check-refs] [--path PATH]" >&2
             exit 2
             ;;
     esac
@@ -80,31 +80,31 @@ esac
 pinned=$(git ls-tree HEAD -- "$path" | awk '$2 == "commit" { print $3 }')
 
 if [ -z "$pinned" ]; then
-    echo "agent-rules: no gitlink at $path; run bootstrap or add the submodule" >&2
+    echo "repo-kit: no gitlink at $path; run bootstrap or add the submodule" >&2
     exit 2
 fi
 
 url=$(git config -f .gitmodules --get "submodule.$path.url" 2>/dev/null || true)
 if [ -z "$url" ]; then
-    url=https://github.com/harzowl/agent-rules.git
+    url=https://github.com/harzowl/repo-kit.git
 fi
 
 upstream=$(git ls-remote "$url" refs/heads/main 2>/dev/null | awk 'NR == 1 { print $1 }')
 
 if [ -z "$upstream" ]; then
-    echo "agent-rules: cannot read upstream main from $url" >&2
+    echo "repo-kit: cannot read upstream main from $url" >&2
     exit 2
 fi
 
 case "$command" in
     status)
         if [ "$pinned" = "$upstream" ]; then
-            echo "agent-rules: up to date ($pinned)"
+            echo "repo-kit: up to date ($pinned)"
             exit 0
         fi
 
-        echo "agent-rules: pinned $pinned, upstream main $upstream" >&2
-        echo "agent-rules: run helpers/shell/agent-rules update and commit the bump" >&2
+        echo "repo-kit: pinned $pinned, upstream main $upstream" >&2
+        echo "repo-kit: run helpers/shell/repo-kit update and commit the bump" >&2
         exit 1
         ;;
     update)
@@ -118,20 +118,20 @@ case "$command" in
                 git add "$file"
             fi
         done
-        echo "agent-rules: updated to $new"
-        echo "agent-rules: review and commit the submodule and workflow bump"
+        echo "repo-kit: updated to $new"
+        echo "repo-kit: review and commit the submodule and workflow bump"
         ;;
     check-push)
         if [ "$pinned" = "$upstream" ]; then
             exit 0
         fi
 
-        echo "push blocked: agent-rules pin is $pinned but upstream main is $upstream" >&2
-        echo "run helpers/shell/agent-rules update and commit the bump before pushing" >&2
+        echo "push blocked: repo-kit pin is $pinned but upstream main is $upstream" >&2
+        echo "run helpers/shell/repo-kit update and commit the bump before pushing" >&2
         exit 1
         ;;
     *)
-        echo "usage: agent-rules [status|update|check-push] [--path PATH]" >&2
+        echo "usage: repo-kit [status|update|check-push] [--path PATH]" >&2
         exit 2
         ;;
 esac

@@ -7,7 +7,7 @@ publish = false
 [workspace]
 
 [dependencies]
-agent-rules-checks = { version = "0.1.0", path = "../{{AGENT_RULES_PATH}}/helpers/rust/xtask-checks" }
+repo-kit-checks = { version = "0.1.0", path = "../{{REPO_KIT_PATH}}/helpers/rust/xtask-checks" }
 
 [lints.rust]
 unsafe_code = "deny"

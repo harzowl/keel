@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""Merge the managed agent-rules block into AGENTS.md."""
+"""Merge the managed repo-kit block into AGENTS.md."""
 
 from __future__ import annotations
 
 import sys
 from pathlib import Path
 
-START = "<!-- agent-rules:start -->"
-END = "<!-- agent-rules:end -->"
+START = "<!-- repo-kit:start -->"
+END = "<!-- repo-kit:end -->"
 
 
 def main(argv: list[str]) -> int:

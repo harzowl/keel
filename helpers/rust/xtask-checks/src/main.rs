@@ -4,9 +4,9 @@
 
 use std::path::PathBuf;
 
-use agent_rules_checks::Config;
+use repo_kit_checks::Config;
 
-/// Entry point for the `agent-rules-check` binary.
+/// Entry point for the `repo-kit-check` binary.
 fn main() -> std::process::ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
 
@@ -19,10 +19,10 @@ fn main() -> std::process::ExitCode {
         }
     };
 
-    let failures = agent_rules_checks::check(&config);
+    let failures = repo_kit_checks::check(&config);
 
     if failures.is_empty() {
-        println!("agent-rules-check: ok");
+        println!("repo-kit-check: ok");
 
         return std::process::ExitCode::SUCCESS;
     }
@@ -109,7 +109,7 @@ fn number(args: &[String], index: usize, option: &str) -> Result<usize, String> 
 /// Returns the command-line usage text.
 fn usage() -> String {
     [
-        "usage: agent-rules-check check [--root PATH]... [--max-file-lines N]",
+        "usage: repo-kit-check check [--root PATH]... [--max-file-lines N]",
         "       [--max-function-lines N] [--max-nesting N] [--no-api]",
     ]
     .join("\n")
