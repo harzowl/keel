@@ -16,12 +16,53 @@ Shared rules, enforcement helpers, reusable CI and bootstrap presets for reposit
 
 ## Shared Rust crates
 
-Consumer-facing runtime crates are exposed under the `repo_tools` namespace:
+Consumer-facing runtime crates are exposed under the `repo_tools` namespace in `helpers/rust/repo-tools`:
 
 - `repo_tools::config` - configuration builder and derive support.
 - `repo_tools::trace` - shared trace implementation covering subscriber and layer setup, console and file logging, optional Chrome Trace Event Format reports, guards, panic hook, filters and frame timing helpers.
 
-The `repo_tools::config` builder includes built-in trace support, so a consumer enables full tracing through configuration and uses the same trace implementation instead of maintaining a repository-local trace module.
+### Configuration builder
+
+`Settings::builder()` configures argument loading, default-file generation, dynamic assignments and optional shared trace support:
+
+```rust
+let loaded = Settings::builder()
+    .args(["app"])
+    .write_default_config(true)
+    .assign("ui.seen_welcome", "true")
+    .trace_with(|settings| {
+        TraceOptions::new("app", settings.paths.data_dir.join("logs"))
+            .with_default_filter("info")
+            .with_trace_filter("debug")
+            .with_target_group(TraceTargetGroup::new("cpu", ["app::cpu"]))
+            .with_selection(TraceSelection {
+                enabled: true,
+                record_all: false,
+                record_frame: true,
+                groups: vec!["cpu".to_owned()],
+            })
+    })
+    .load()?;
+
+let settings = loaded.settings;
+let audit = loaded.audit;
+let _guards = loaded.guards;
+```
+
+Keep `_guards` alive until shutdown so the daily log writer and optional trace report flush on drop.
+
+- **Default config file:** when the loader falls back to the default path and the file is missing, it writes the documented compiled defaults atomically, creating parent directories and never overwriting an existing file. Explicit `--config` paths and opt-out callers keep the old behavior.
+- **Audit trail:** every resolved setting records its dotted key, value and source: dedicated option, `--set`, environment variable, TOML path, compiled default, dynamic builder assignment or default-file creation. `#[config(secret)]` redacts the value while keeping the key and source. Records are held on `Loaded::audit` and flushed once trace initialization completes.
+- **Trace runtime:** `repo_tools::trace` installs the panic hook, console mirror and always-on daily file logging plus the optional Chrome Trace Event Format report, target-group filter, guard lifetime and `FrameTimer`. Daily files are named `<program>-<UTC date>.log` (for example `example-2026-12-20.log`) and rotate on the UTC date boundary; default trace reports include the same UTC date and record microsecond timestamps.
+
+### Migration from local trace modules
+
+Replace a repository-local `trace` module with `Settings::builder()` and `TraceOptions`:
+
+1. Move log names, directories, default filters, trace target groups and trace output paths into `TraceOptions`.
+2. Remove the local subscriber, rolling appender, trace layer/writer and panic-hook setup.
+3. Keep application frame hooks thin: call `guards.frame_timer().record()` once per frame and forward the returned duration if the host needs it.
+4. Replace local config imports with `repo_tools::config` and keep the settings crate's generated methods unchanged.
 
 ## Adopting
 
