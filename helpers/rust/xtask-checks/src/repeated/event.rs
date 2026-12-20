@@ -1,0 +1,155 @@
+//! Event records and failure messages for repeated constant values.
+
+use std::collections::BTreeSet;
+use std::path::PathBuf;
+
+/// One repeated-value finding ready for repository failure aggregation.
+pub(crate) struct Failure {
+    /// File containing the first occurrence of the repeated value.
+    pub(crate) path: PathBuf,
+
+    /// Line of the first occurrence in that file.
+    pub(crate) line: usize,
+
+    /// Human-readable description of the repeated values and owner fix.
+    pub(crate) message: String,
+}
+
+/// Kind of repeated constant occurrence recorded for one target type.
+#[derive(Debug, Clone)]
+pub(super) enum EventKind {
+    /// A complete constant argument tuple passed to `Type::new`.
+    Tuple {
+        /// Normalized constant arguments in positional order.
+        args: Vec<String>,
+    },
+
+    /// One constant argument position passed to `Type::new`.
+    Argument {
+        /// Zero-based argument position in the constructor call.
+        index: usize,
+
+        /// Normalized constant value at that position.
+        value: String,
+    },
+
+    /// All explicit constant fields of one struct literal.
+    Fields {
+        /// Sorted field name and normalized value pairs.
+        fields: Vec<(String, String)>,
+    },
+
+    /// One explicit constant field of one struct literal.
+    Field {
+        /// Field name from the struct literal.
+        field: String,
+
+        /// Normalized constant value assigned to the field.
+        value: String,
+    },
+}
+
+/// One occurrence collected before thresholds are applied.
+#[derive(Debug, Clone)]
+pub(super) struct Event {
+    /// Owner type or constructor target such as `Direction::new` or `Panel`.
+    pub(super) target: String,
+
+    /// Shape and constant values observed at this occurrence.
+    pub(super) kind: EventKind,
+
+    /// File containing the occurrence.
+    pub(super) path: PathBuf,
+
+    /// Line where the occurrence starts.
+    pub(super) line: usize,
+}
+
+impl Event {
+    /// Returns the grouping key that identifies one repeated constant value.
+    pub(super) fn group_key(&self) -> String {
+        match &self.kind {
+            EventKind::Tuple { args } => format!("tuple|{}|{}", self.target, args.join(",")),
+            EventKind::Argument { index, value } => {
+                format!("argument|{}|{index}|{value}", self.target)
+            }
+            EventKind::Fields { fields } => {
+                let rendered = fields
+                    .iter()
+                    .map(|(field, value)| format!("{field}={value}"))
+                    .collect::<Vec<_>>()
+                    .join(",");
+
+                format!("fields|{}|{rendered}", self.target)
+            }
+            EventKind::Field { field, value } => {
+                format!("field|{}|{field}|{value}", self.target)
+            }
+        }
+    }
+
+    /// Returns whether this event reports a full tuple or full field set.
+    pub(super) fn is_full(&self) -> bool {
+        matches!(
+            &self.kind,
+            EventKind::Tuple { .. } | EventKind::Fields { .. }
+        )
+    }
+
+    /// Builds one finding for a value group that met the threshold.
+    pub(super) fn failure(&self, group: &[Event]) -> Failure {
+        let files = distinct_files(group);
+        let occurrences = group.len();
+        let action = "add a named owner constructor, builder default or value identity";
+
+        let message = match &self.kind {
+            EventKind::Tuple { args } => format!(
+                "repeated constructor arguments for {}({}) across {occurrences} calls in {files} files; {action}",
+                self.target,
+                args.join(", ")
+            ),
+            EventKind::Argument { index, value } => format!(
+                "repeated argument {index} value {value} for {} across {occurrences} calls in {files} files; {action}",
+                self.target
+            ),
+            EventKind::Fields { fields } => {
+                let rendered = fields
+                    .iter()
+                    .map(|(field, value)| format!("{field}: {value}"))
+                    .collect::<Vec<_>>()
+                    .join(", ");
+
+                format!(
+                    "repeated struct-literal field values for {} {{{rendered}}} across {occurrences} literals in {files} files; {action}",
+                    self.target
+                )
+            }
+            EventKind::Field { field, value } => format!(
+                "repeated struct field {field}: {value} for {} across {occurrences} literals in {files} files; {action}",
+                self.target
+            ),
+        };
+
+        Failure {
+            path: self.path.clone(),
+            line: self.line,
+            message,
+        }
+    }
+}
+
+/// Returns the deterministic earliest occurrence in one value group.
+pub(super) fn first_event(group: &[Event]) -> Option<&Event> {
+    group
+        .iter()
+        .min_by(|left, right| left.path.cmp(&right.path).then(left.line.cmp(&right.line)))
+}
+
+/// Returns how many distinct files contributed to one value group.
+pub(super) fn distinct_files(group: &[Event]) -> usize {
+    group
+        .iter()
+        .map(|event| event.path.as_path())
+        .collect::<BTreeSet<_>>()
+        .len()
+}

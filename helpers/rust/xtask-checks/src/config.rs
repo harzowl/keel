@@ -31,6 +31,24 @@ pub struct Config {
 
     /// Whether generic public API naming and field-shape checks run.
     pub check_api: bool,
+
+    /// Whether repeated constant constructor and struct-literal values are reported.
+    pub check_repeated_values: bool,
+
+    /// Occurrences that trigger a repeated-value finding at the default file threshold.
+    pub repeated_value_min_occurrences: usize,
+
+    /// Distinct files required for the default repeated-value threshold.
+    pub repeated_value_min_files: usize,
+
+    /// Occurrences that trigger a repeated-value finding at the cross-file threshold.
+    pub repeated_value_cross_file_occurrences: usize,
+
+    /// Distinct files required for the cross-file repeated-value threshold.
+    pub repeated_value_cross_file_files: usize,
+
+    /// Repository-relative path prefixes exempt from repeated-value checks.
+    pub repeated_value_exempt_prefixes: Vec<PathBuf>,
 }
 
 impl Default for Config {
@@ -45,6 +63,12 @@ impl Default for Config {
             generated_spellings: Vec::new(),
             scalability_exempt_prefixes: Vec::new(),
             check_api: true,
+            check_repeated_values: true,
+            repeated_value_min_occurrences: 4,
+            repeated_value_min_files: 2,
+            repeated_value_cross_file_occurrences: 3,
+            repeated_value_cross_file_files: 3,
+            repeated_value_exempt_prefixes: Vec::new(),
         }
     }
 }

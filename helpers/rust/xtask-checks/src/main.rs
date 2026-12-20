@@ -88,6 +88,59 @@ fn apply_option(
 
             Ok(index + 1)
         }
+        other if other.starts_with("--repeated-value") || other == "--no-repeated-values" => {
+            apply_repeated_option(args, index, config)
+        }
+        other => Err(format!("unknown option '{other}'\n{}", usage())),
+    }
+}
+
+/// Applies one repeated-value option and returns the next argument index.
+fn apply_repeated_option(
+    args: &[String],
+    index: usize,
+    config: &mut Config,
+) -> Result<usize, String> {
+    match args[index].as_str() {
+        "--no-repeated-values" => {
+            config.check_repeated_values = false;
+
+            Ok(index + 1)
+        }
+        "--repeated-value-min-occurrences" => {
+            config.repeated_value_min_occurrences =
+                number(args, index, "--repeated-value-min-occurrences")?;
+
+            Ok(index + 2)
+        }
+        "--repeated-value-min-files" => {
+            config.repeated_value_min_files = number(args, index, "--repeated-value-min-files")?;
+
+            Ok(index + 2)
+        }
+        "--repeated-value-cross-file-occurrences" => {
+            config.repeated_value_cross_file_occurrences =
+                number(args, index, "--repeated-value-cross-file-occurrences")?;
+
+            Ok(index + 2)
+        }
+        "--repeated-value-cross-file-files" => {
+            config.repeated_value_cross_file_files =
+                number(args, index, "--repeated-value-cross-file-files")?;
+
+            Ok(index + 2)
+        }
+        "--repeated-value-exempt" => {
+            config
+                .repeated_value_exempt_prefixes
+                .push(PathBuf::from(option_value(
+                    args,
+                    index,
+                    "--repeated-value-exempt",
+                )?));
+
+            Ok(index + 2)
+        }
         other => Err(format!("unknown option '{other}'\n{}", usage())),
     }
 }
@@ -111,6 +164,11 @@ fn usage() -> String {
     [
         "usage: repo-kit-check check [--root PATH]... [--max-file-lines N]",
         "       [--max-function-lines N] [--max-nesting N] [--no-api]",
+        "       [--no-repeated-values] [--repeated-value-min-occurrences N]",
+        "       [--repeated-value-min-files N]",
+        "       [--repeated-value-cross-file-occurrences N]",
+        "       [--repeated-value-cross-file-files N]",
+        "       [--repeated-value-exempt PATH]...",
     ]
     .join("\n")
 }

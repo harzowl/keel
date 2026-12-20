@@ -1,7 +1,9 @@
 //! Token and path helpers shared by the repository checks.
 
 use proc_macro2::{Delimiter, TokenStream, TokenTree};
+use quote::ToTokens;
 use std::path::Path;
+use syn::Attribute;
 
 /// One flattened token with its source line.
 pub(crate) struct FlatToken {
@@ -18,6 +20,14 @@ pub(crate) struct FlatToken {
 /// Files under a `tests/` directory are test support and exempt from doc checks.
 pub(crate) fn is_test_support(path: &Path) -> bool {
     path.components().any(|part| part.as_os_str() == "tests")
+}
+
+/// Returns whether attributes mark an item as test-only or `#[test]`.
+pub(crate) fn has_test_attribute(attrs: &[Attribute]) -> bool {
+    attrs.iter().any(|attr| {
+        attr.path().is_ident("test")
+            || (attr.path().is_ident("cfg") && attr.to_token_stream().to_string().contains("test"))
+    })
 }
 
 /// Returns whether the file is a crate root (`src/lib.rs` or `src/main.rs`).

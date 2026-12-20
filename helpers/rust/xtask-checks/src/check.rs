@@ -14,6 +14,7 @@ use crate::api;
 use crate::config::Config;
 use crate::consts;
 use crate::docs;
+use crate::repeated;
 use crate::scalability;
 use crate::shadows;
 use crate::spacing;
@@ -36,6 +37,10 @@ pub(crate) fn run(config: &Config) -> Vec<String> {
         check.fail(&failure.path, failure.line, failure.message);
     }
 
+    for failure in check.repeated.finish() {
+        check.fail(&failure.path, failure.line, failure.message);
+    }
+
     check.failures
 }
 
@@ -55,6 +60,9 @@ struct Check<'a> {
 
     /// Shadow mapping tables and generated-value branches.
     shadows: shadows::Scanner,
+
+    /// Repeated constant constructor arguments and struct-literal fields.
+    repeated: repeated::Scanner,
 }
 
 /// One token window recorded for duplicate detection.
@@ -78,6 +86,7 @@ impl<'a> Check<'a> {
             windows: HashMap::new(),
             reported: HashSet::new(),
             shadows: shadows::Scanner::new(&config.generated_spellings),
+            repeated: repeated::Scanner::new(config),
         }
     }
 
@@ -184,6 +193,10 @@ impl<'a> Check<'a> {
 
         if !test_support {
             self.shadows.file(path, parsed);
+        }
+
+        if self.config.check_repeated_values {
+            self.repeated.file(path, parsed);
         }
     }
 
