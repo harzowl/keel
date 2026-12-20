@@ -7,6 +7,8 @@ use quote::ToTokens;
 use syn::parse::{Parse, ParseStream};
 use syn::spanned::Spanned;
 use syn::visit::{self, Visit};
+
+use crate::tokens::has_test_attribute;
 use syn::{
     Attribute, Expr, ExprMacro, ImplItemConst, ImplItemFn, ItemConst, ItemFn, ItemMod, ItemStatic,
     Lit, Pat, Token,
@@ -243,7 +245,7 @@ impl FileChecker<'_> {
 
     /// Records a non-test constant's layout table.
     fn record_const(&mut self, attrs: &[Attribute], ident: &syn::Ident, expr: &Expr, line: usize) {
-        if !is_test(attrs) {
+        if !has_test_attribute(attrs) {
             self.record_layout(ident, expr, line);
         }
     }
@@ -338,19 +340,19 @@ impl<'ast> Visit<'ast> for FileChecker<'_> {
     }
 
     fn visit_item_mod(&mut self, node: &'ast ItemMod) {
-        if !is_test(&node.attrs) {
+        if !has_test_attribute(&node.attrs) {
             visit::visit_item_mod(self, node);
         }
     }
 
     fn visit_item_fn(&mut self, node: &'ast ItemFn) {
-        if !is_test(&node.attrs) {
+        if !has_test_attribute(&node.attrs) {
             visit::visit_item_fn(self, node);
         }
     }
 
     fn visit_impl_item_fn(&mut self, node: &'ast ImplItemFn) {
-        if !is_test(&node.attrs) {
+        if !has_test_attribute(&node.attrs) {
             visit::visit_impl_item_fn(self, node);
         }
     }
@@ -423,14 +425,6 @@ fn unwrap_expr(mut expr: &Expr) -> &Expr {
             _ => return expr,
         }
     }
-}
-
-/// Returns whether attributes mark a test-only item.
-fn is_test(attrs: &[Attribute]) -> bool {
-    attrs.iter().any(|attr| {
-        attr.path().is_ident("test")
-            || (attr.path().is_ident("cfg") && attr.to_token_stream().to_string().contains("test"))
-    })
 }
 
 #[cfg(test)]
