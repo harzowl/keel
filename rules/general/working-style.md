@@ -55,6 +55,33 @@ synchronizing a separate central list, metadata switch or parallel field list.
 - Registrations reject duplicate codes, names and handlers, and carry a test or
   repository check proving completeness.
 
+### Schema and codec ownership
+
+A structural schema, record layout or field declaration has one canonical owner
+that defines its fields, order, types and widths. Validation, decoding and
+extraction, encoding, diagnostic labels, completeness tests and generated
+artifacts derive from that owner. A parallel validator, extractor, skip table or
+test-only schema is a [shadow table](docs.md#no-shadow-tables).
+
+- Generate mechanical schema, reader, extractor and validator code from the
+  single declaration with the repository's declaration, attribute/derive or
+  build-generation mechanism. Hand-write only genuine special behavior, and
+  read it through the owner instead of restating field names, order, types or
+  widths.
+- Default names, labels, widths and metadata from the owning identifier or enum
+  variant; annotate only spelling, format or type-width exceptions.
+- Treat external declarations or metadata supplied at runtime as boundary input
+  validated against the owner, not as a second definition. Keep unknown values
+  explicit or lossless when the format policy requires forward compatibility.
+- Use owner-provided type and width information when skipping or ignoring
+  fields; never assume a field is one value wide.
+- Cover the owner and its failure paths with completeness and drift tests:
+  wrong name, type or order, missing or extra fields, unknown types and
+  malformed records.
+- Review: if a field is added, renamed, reordered or retyped, how many
+  hand-written definitions must change? More than one means the layout is not
+  single-source.
+
 ## Temporary and debug code
 
 - Track every temporary, diagnostic or debug-only path in an issue before it lands. The issue names the removal condition and the replacement.

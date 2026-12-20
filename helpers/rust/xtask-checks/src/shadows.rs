@@ -4,8 +4,11 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 use quote::ToTokens;
+use syn::spanned::Spanned;
 use syn::visit::{self, Visit};
-use syn::{Attribute, Expr, ImplItemFn, ItemFn, ItemMod, Lit, Pat};
+use syn::{
+    Attribute, Expr, ImplItemConst, ImplItemFn, ItemConst, ItemFn, ItemMod, ItemStatic, Lit, Pat,
+};
 
 /// One shadow failure ready for the main source checker.
 pub(crate) struct Failure {
@@ -70,8 +73,24 @@ impl Scanner {
         let mut checker = FileChecker {
             path,
             scanner: self,
+            layout_tables: Vec::new(),
+            positional_reads: 0,
         };
         checker.visit_file(file);
+
+        if checker.positional_reads < 2 {
+            return;
+        }
+
+        for (line, ident) in checker.layout_tables {
+            checker.scanner.failures.push(Failure {
+                path: path.to_path_buf(),
+                line,
+                message: format!(
+                    "{ident} is a hand-written record layout table paired with positional reads; generate the schema from the annotated field owner instead (One definition)"
+                ),
+            });
+        }
     }
 
     /// Resolves literal branches once every file has contributed spellings.
@@ -125,6 +144,12 @@ struct FileChecker<'a> {
 
     /// Workspace-wide accumulator.
     scanner: &'a mut Scanner,
+
+    /// Hand-written layout tables found in this file, with their line and name.
+    layout_tables: Vec<(usize, String)>,
+
+    /// Count of fixed literal-index reads in this file.
+    positional_reads: usize,
 }
 
 impl FileChecker<'_> {
@@ -143,6 +168,22 @@ impl FileChecker<'_> {
                     value,
                 });
             }
+        }
+    }
+
+    /// Records one constant holding a hand-written field layout table.
+    fn record_layout(&mut self, ident: &syn::Ident, expr: &Expr, line: usize) {
+        if !is_layout_table(expr) {
+            return;
+        }
+
+        self.layout_tables.push((line, ident.to_string()));
+    }
+
+    /// Records a non-test constant's layout table.
+    fn record_const(&mut self, attrs: &[Attribute], ident: &syn::Ident, expr: &Expr, line: usize) {
+        if !is_test(attrs) {
+            self.record_layout(ident, expr, line);
         }
     }
 
@@ -166,6 +207,45 @@ impl FileChecker<'_> {
 }
 
 impl<'ast> Visit<'ast> for FileChecker<'_> {
+    fn visit_item_const(&mut self, node: &'ast ItemConst) {
+        self.record_const(
+            &node.attrs,
+            &node.ident,
+            &node.expr,
+            node.span().start().line,
+        );
+        visit::visit_item_const(self, node);
+    }
+
+    fn visit_impl_item_const(&mut self, node: &'ast ImplItemConst) {
+        self.record_const(
+            &node.attrs,
+            &node.ident,
+            &node.expr,
+            node.span().start().line,
+        );
+        visit::visit_impl_item_const(self, node);
+    }
+
+    fn visit_item_static(&mut self, node: &'ast ItemStatic) {
+        self.record_const(
+            &node.attrs,
+            &node.ident,
+            &node.expr,
+            node.span().start().line,
+        );
+        visit::visit_item_static(self, node);
+    }
+
+    fn visit_expr_index(&mut self, node: &'ast syn::ExprIndex) {
+        if matches!(unwrap_expr(&node.index), Expr::Lit(literal) if matches!(literal.lit, Lit::Int(_)))
+        {
+            self.positional_reads += 1;
+        }
+
+        visit::visit_expr_index(self, node);
+    }
+
     fn visit_expr_match(&mut self, node: &'ast syn::ExprMatch) {
         let mut keys = BTreeSet::new();
 
@@ -228,6 +308,54 @@ fn collect_pattern_literals(pat: &Pat, out: &mut Vec<(usize, String, Option<Stri
         Pat::Paren(paren) => collect_pattern_literals(&paren.pat, out),
         Pat::Reference(reference) => collect_pattern_literals(&reference.pat, out),
         _ => {}
+    }
+}
+
+/// Returns whether an expression holds a hand-written field layout table.
+fn is_layout_table(expr: &Expr) -> bool {
+    let Expr::Array(array) = unwrap_expr(expr) else {
+        return false;
+    };
+
+    array.elems.len() >= 2 && array.elems.iter().all(is_layout_entry)
+}
+
+/// Returns whether one layout entry pairs a field name with a numeric width or offset.
+fn is_layout_entry(expr: &Expr) -> bool {
+    let elements: Vec<&Expr> = match unwrap_expr(expr) {
+        Expr::Tuple(tuple) => tuple.elems.iter().collect(),
+        Expr::Array(array) => array.elems.iter().collect(),
+        Expr::Struct(structure) => structure.fields.iter().map(|field| &field.expr).collect(),
+        _ => return false,
+    };
+
+    let mut has_name = false;
+    let mut has_number = false;
+
+    for element in elements {
+        let Expr::Lit(literal) = unwrap_expr(element) else {
+            continue;
+        };
+
+        match &literal.lit {
+            Lit::Str(_) => has_name = true,
+            Lit::Int(_) => has_number = true,
+            _ => {}
+        }
+    }
+
+    has_name && has_number
+}
+
+/// Removes grouping nodes around an expression.
+fn unwrap_expr(mut expr: &Expr) -> &Expr {
+    loop {
+        match expr {
+            Expr::Group(group) => expr = &group.expr,
+            Expr::Paren(paren) => expr = &paren.expr,
+            Expr::Reference(reference) => expr = &reference.expr,
+            _ => return expr,
+        }
     }
 }
 

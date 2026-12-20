@@ -11,6 +11,13 @@ fn scan(files: &[(&str, &str)]) -> Vec<Failure> {
     scanner.finish()
 }
 
+fn one_failure(text: &str) -> Failure {
+    let mut failures = scan(&[("src/main.rs", text)]);
+    assert_eq!(failures.len(), 1);
+
+    failures.remove(0)
+}
+
 #[test]
 fn flags_a_duplicate_string_mapping_table() {
     let first = "fn one(value: &str) -> u32 {\n    match value {\n        \"alpha\" => 1,\n        \"beta\" => 2,\n        _ => 0,\n    }\n}\n";
@@ -38,5 +45,60 @@ fn ignores_numeric_tables_with_shared_keys() {
 #[test]
 fn ignores_enum_matches_and_test_modules() {
     let text = "fn label(mode: Mode) -> &'static str {\n    match mode {\n        Mode::Off => \"Off\",\n    }\n}\n\n#[cfg(test)]\nmod tests {\n    fn shadow(value: &str) -> bool { value == \"msaa4\" }\n}\n";
+    assert!(scan(&[("src/main.rs", text)]).is_empty());
+}
+
+#[test]
+fn flags_a_hand_written_layout_table_with_a_positional_reader() {
+    let text = "const SAMPLE_LAYOUT: &[(&str, usize)] = &[(\"Start position\", 4), (\"Model\", 16)];\n\nstruct Extractor;\n\nimpl Extractor {\n    fn read(&self, data: &[u8]) -> usize {\n        let position = u32::from_le_bytes([data[0], data[1], data[2], data[3]]);\n        let model = data[4] as usize;\n\n        position as usize + model\n    }\n}\n";
+    assert!(
+        one_failure(text)
+            .message
+            .contains("hand-written record layout table")
+    );
+}
+
+#[test]
+fn flags_a_struct_literal_layout_table_with_a_positional_reader() {
+    let text = "struct Field { name: &'static str, width: usize }\n\nconst SAMPLE_LAYOUT: &[Field] = &[\n    Field { name: \"Start position\", width: 4 },\n    Field { name: \"Model\", width: 16 },\n];\n\nstruct Extractor;\n\nimpl Extractor {\n    fn read(&self, data: &[u8]) -> usize {\n        let position = u32::from_le_bytes([data[0], data[1], data[2], data[3]]);\n        let model = data[4] as usize;\n\n        position as usize + model\n    }\n}\n";
+    assert!(
+        one_failure(text)
+            .message
+            .contains("hand-written record layout table")
+    );
+}
+
+#[test]
+fn flags_a_static_or_impl_layout_table_with_positional_reads() {
+    let static_text = "static TABLE: &[(&str, usize)] = &[(\"Alpha\", 4), (\"Beta\", 8)];\n\nfn read(data: &[u8]) -> usize {\n    data[0] as usize + data[2] as usize\n}\n";
+    assert!(
+        one_failure(static_text)
+            .message
+            .contains("hand-written record layout table")
+    );
+
+    let impl_text = "struct Bounds;\n\nimpl Bounds {\n    const TABLE: &[(&str, usize)] = &[(\"Alpha\", 4), (\"Beta\", 8)];\n\n    fn read(data: &[u8]) -> usize {\n        data[0] as usize + data[2] as usize\n    }\n}\n";
+    assert!(
+        one_failure(impl_text)
+            .message
+            .contains("hand-written record layout table")
+    );
+}
+
+#[test]
+fn ignores_a_layout_table_without_positional_reads() {
+    let text = "const CONSTANTS: [(&str, i32); 2] = [(\"MODE_ONE\", 0), (\"MODE_TWO\", 1)];\n";
+    assert!(scan(&[("src/main.rs", text)]).is_empty());
+}
+
+#[test]
+fn ignores_positional_reads_without_a_layout_table() {
+    let text = "fn read(data: &[u8]) -> usize {\n    let first = u32::from_le_bytes([data[0], data[1], data[2], data[3]]);\n\n    first as usize + data[4] as usize\n}\n";
+    assert!(scan(&[("src/main.rs", text)]).is_empty());
+}
+
+#[test]
+fn ignores_numeric_tables_and_test_layout_tables() {
+    let text = "const TABLE: &[(u16, usize)] = &[(1, 4), (2, 8)];\n\n#[cfg(test)]\nmod tests {\n    const FIELDS: &[(&str, usize)] = &[(\"Alpha\", 4), (\"Beta\", 8)];\n}\n";
     assert!(scan(&[("src/main.rs", text)]).is_empty());
 }
