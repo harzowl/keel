@@ -1,6 +1,6 @@
-# Agent rules
+# repo-kit
 
-Shared agent rules, enforcement helpers, reusable CI and bootstrap presets for repositories that want consistent working rules.
+Shared rules, enforcement helpers, reusable CI and bootstrap presets for repositories that want consistent working rules.
 
 `repo-kit` is the canonical home for general rules. A consumer repository keeps only rules that depend on a fact unique to that repository and links the rest from here.
 
@@ -8,11 +8,20 @@ Shared agent rules, enforcement helpers, reusable CI and bootstrap presets for r
 
 - `rules/general/` - language-agnostic rules grouped by concern.
 - `rules/<language>/` - language and toolchain rules.
-- `helpers/` - shared checks and scripts; the Rust checks and config crates, Python hygiene scanner, C/C++ checks and shell hooks live here.
+- `helpers/` - shared checks and scripts; the Rust checks, shared runtime crates, Python hygiene scanner, C/C++ checks and shell hooks live here.
 - `.github/workflows/` - reusable GitHub Actions workflows. GitHub requires callable workflows here.
 - `ci/github/` - issue templates, pull request template, composite actions and workflow documentation.
 - `bootstrap/` - script that wires this repository into a consumer repository.
 - `presets/` - named compositions of rules, helpers, CI and templates; start with `rust-workspace`.
+
+## Shared Rust crates
+
+Consumer-facing runtime crates are exposed under the `repo_tools` namespace:
+
+- `repo_tools::config` - configuration builder and derive support.
+- `repo_tools::trace` - shared trace implementation covering subscriber and layer setup, console and file logging, optional Chrome Trace Event Format reports, guards, panic hook, filters and frame timing helpers.
+
+The `repo_tools::config` builder includes built-in trace support, so a consumer enables full tracing through configuration and uses the same trace implementation instead of maintaining a repository-local trace module.
 
 ## Adopting
 
