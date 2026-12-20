@@ -156,6 +156,33 @@ fn records_each_source_with_key_value_and_origin() {
 }
 
 #[test]
+fn audit_log_display_omits_local_config_directories() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let path = dir.path().join(FILE);
+
+    std::fs::write(&path, "[paths]\ndata_dir = \"/file\"\n").expect("config");
+
+    let path_string = path.to_str().expect("path");
+    let loaded = load(&["app", "--config", path_string]);
+    let buffer = Buffer::default();
+    let subscriber = tracing_subscriber::fmt()
+        .with_writer(buffer.clone())
+        .with_ansi(false)
+        .finish();
+
+    tracing::subscriber::with_default(subscriber, || loaded.audit.flush());
+
+    let output = String::from_utf8(buffer.0.lock().expect("buffer").clone()).expect("utf8");
+    let parent = dir.path().to_str().expect("utf-8 tempdir");
+
+    assert!(
+        output.contains("toml audit.toml#paths.data_dir"),
+        "{output}"
+    );
+    assert!(!output.contains(parent), "{output}");
+}
+
+#[test]
 fn secret_value_is_redacted_in_audit_output() {
     let loaded = load(&["app"]);
     let token = assignment(&loaded.audit, "paths.token");
