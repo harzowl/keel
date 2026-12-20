@@ -1,4 +1,4 @@
-# repo-kit
+# Repo Kit
 
 Shared rules, enforcement helpers, reusable CI and bootstrap presets for repositories that want consistent working rules.
 
