@@ -46,6 +46,14 @@ pub enum AssignmentSource {
     },
 }
 
+/// Reduces a config path to its last component so logs avoid local directories.
+fn visible_file_name(path: &std::path::Path) -> String {
+    path.file_name().map_or_else(
+        || "config".to_owned(),
+        |name| name.to_string_lossy().into_owned(),
+    )
+}
+
 impl fmt::Display for AssignmentSource {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
@@ -53,14 +61,14 @@ impl fmt::Display for AssignmentSource {
             Self::Set => write!(formatter, "--set"),
             Self::Environment { name } => write!(formatter, "environment {name}"),
             Self::Toml { path, key } => {
-                write!(formatter, "toml {}#{key}", path.display())
+                write!(formatter, "toml {}#{key}", visible_file_name(path))
             }
             Self::Default => write!(formatter, "compiled default"),
             Self::Dynamic => write!(formatter, "dynamic builder assignment"),
             Self::DefaultConfigFile { path, created } => write!(
                 formatter,
                 "default config file {} ({})",
-                path.display(),
+                visible_file_name(path),
                 if *created { "created" } else { "existing" }
             ),
         }
@@ -133,7 +141,7 @@ impl ConfigAudit {
     pub fn record_default_file(&mut self, path: &std::path::Path, created: bool) {
         self.assignments.push(SettingAssignment {
             key: "config.file".to_owned(),
-            value: path.display().to_string(),
+            value: visible_file_name(path),
             source: AssignmentSource::DefaultConfigFile {
                 path: path.to_path_buf(),
                 created,
