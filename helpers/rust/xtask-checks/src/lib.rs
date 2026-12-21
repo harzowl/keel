@@ -16,6 +16,7 @@ mod shadows;
 mod spacing;
 mod structs;
 mod tokens;
+mod workspace;
 pub mod xtask;
 
 #[cfg(test)]

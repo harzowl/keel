@@ -129,6 +129,10 @@ impl Config {
             check.warn(&warning.path, 1, warning.message);
         }
 
+        for finding in self.workspace_findings() {
+            check.fail(&finding.path, finding.line, finding.message);
+        }
+
         CheckReport {
             failures: check.state.failures,
             warnings: check.state.warnings,
