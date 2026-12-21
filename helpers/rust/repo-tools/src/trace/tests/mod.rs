@@ -47,15 +47,8 @@ fn trace_writer_emits_valid_json_with_escaping() {
     assert!(text.contains("key=line\\nvalue"));
 }
 
-#[test]
-fn trace_layer_records_selected_groups_and_frames_only() {
-    let stamp = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0, |duration| duration.as_nanos());
-    let path = std::env::temp_dir().join(format!(
-        "repo-tools-trace-test-{}-{stamp}.json",
-        std::process::id()
-    ));
+/// Emits one selected frame event and one excluded group span into a trace file.
+fn emit_trace_fixture(path: &Path) {
     let selection = TraceSelection {
         enabled: true,
         record_all: false,
@@ -68,27 +61,37 @@ fn trace_layer_records_selected_groups_and_frames_only() {
             .targets(vec!["app::cpu".to_owned()])
             .build(),
     ];
+    let TraceSetup { layer, guard } =
+        TraceSetup::open(path, selection, groups).expect("trace layer");
+    let subscriber = tracing_subscriber::registry().with(layer);
 
-    {
-        let TraceSetup { layer, guard } =
-            TraceSetup::open(&path, selection, groups).expect("trace layer");
-        let subscriber = tracing_subscriber::registry().with(layer);
+    tracing::subscriber::with_default(subscriber, || {
+        let span = tracing::info_span!(target: "app::cpu", "selected_span", value = 7_u64);
+        let _enter = span.enter();
+        let other = tracing::info_span!(target: "app::gpu", "excluded_span");
 
-        tracing::subscriber::with_default(subscriber, || {
-            let span = tracing::info_span!(target: "app::cpu", "selected_span", value = 7_u64);
-            let _enter = span.enter();
-            let other = tracing::info_span!(target: "app::gpu", "excluded_span");
+        let _other = other.enter();
+        tracing::event!(
+            name: "frame",
+            target: "repo_tools::frame",
+            Level::TRACE,
+            frame_us = 123_u64
+        );
+    });
+    drop(guard);
+}
 
-            let _other = other.enter();
-            tracing::event!(
-                name: "frame",
-                target: "repo_tools::frame",
-                Level::TRACE,
-                frame_us = 123_u64
-            );
-        });
-        drop(guard);
-    }
+#[test]
+fn trace_layer_records_selected_groups_and_frames_only() {
+    let stamp = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |duration| duration.as_nanos());
+    let path = std::env::temp_dir().join(format!(
+        "repo-tools-trace-test-{}-{stamp}.json",
+        std::process::id()
+    ));
+
+    emit_trace_fixture(&path);
 
     let text = fs::read_to_string(&path).expect("read trace report");
 

@@ -149,22 +149,46 @@ fn section_part(field: &Field, ident: Ident, section: &Ident) -> FieldPart {
             #section::collect_fields(buf, len);
         },
         meta: None,
-        section_meta: Some(quote!(::repo_tools::config::SectionMeta {
-            key: #key,
-            docs: #docs,
-            fields: #section::FIELDS,
-            in_ui: #in_ui,
-            ui: #ui,
-            range: #range,
-        })),
-        default_doc: quote! {
-            let mut section = ::repo_tools::config::toml::Table::new();
-            <#section as ::repo_tools::config::DefaultDocument>::write_default_document(
-                &self.#ident,
-                &mut section,
-            );
-            table.insert(#key_lit.to_owned(), ::repo_tools::config::toml::Value::Table(section));
-        },
+        section_meta: Some(section_meta_tokens(
+            key_lit.clone(),
+            docs,
+            section,
+            in_ui,
+            ui,
+            range,
+        )),
+        default_doc: section_default_doc_tokens(section, &ident, key_lit),
+    }
+}
+
+/// Builds [`repo_tools::config::SectionMeta`] tokens for one nested section.
+fn section_meta_tokens(
+    key: LitStr,
+    docs: LitStr,
+    section: &Ident,
+    in_ui: TokenStream,
+    ui: TokenStream,
+    range: TokenStream,
+) -> TokenStream {
+    quote!(::repo_tools::config::SectionMeta {
+        key: #key,
+        docs: #docs,
+        fields: #section::FIELDS,
+        in_ui: #in_ui,
+        ui: #ui,
+        range: #range,
+    })
+}
+
+/// Builds default-document tokens that insert one nested section table.
+fn section_default_doc_tokens(section: &Ident, ident: &Ident, key_lit: LitStr) -> TokenStream {
+    quote! {
+        let mut section = ::repo_tools::config::toml::Table::new();
+        <#section as ::repo_tools::config::DefaultDocument>::write_default_document(
+            &self.#ident,
+            &mut section,
+        );
+        table.insert(#key_lit.to_owned(), ::repo_tools::config::toml::Value::Table(section));
     }
 }
 

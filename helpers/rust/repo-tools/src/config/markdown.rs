@@ -18,6 +18,18 @@ pub fn render_markdown(
     sections: &[SectionMeta],
 ) -> String {
     let mut out = String::new();
+
+    render_markdown_header(&mut out, title, prefix, file, app);
+
+    for section in sections {
+        render_section(&mut out, section, prefix);
+    }
+
+    out
+}
+
+/// Writes the generated-file banner, title, precedence and environment notes.
+fn render_markdown_header(out: &mut String, title: &str, prefix: &str, file: &str, app: &str) {
     let _ = writeln!(
         out,
         "<!-- Generated from the {title} settings schema. Do not edit. -->"
@@ -42,24 +54,23 @@ pub fn render_markdown(
         out,
         "A dedicated option and `--set` for the same field are rejected together."
     );
+}
 
-    for section in sections {
+/// Renders one settings section heading and its fields.
+fn render_section(out: &mut String, section: &SectionMeta, prefix: &str) {
+    let _ = writeln!(out);
+    let _ = writeln!(out, "## {}", title_case(section.key));
+    let _ = writeln!(out);
+    let _ = writeln!(out, "{}", section.docs.trim());
+
+    if let Some(page) = section.in_ui {
         let _ = writeln!(out);
-        let _ = writeln!(out, "## {}", title_case(section.key));
-        let _ = writeln!(out);
-        let _ = writeln!(out, "{}", section.docs.trim());
-
-        if let Some(page) = section.in_ui {
-            let _ = writeln!(out);
-            let _ = writeln!(out, "In-app page: `{page}`.");
-        }
-
-        for field in section.fields {
-            render_field(&mut out, section.key, field, prefix);
-        }
+        let _ = writeln!(out, "In-app page: `{page}`.");
     }
 
-    out
+    for field in section.fields {
+        render_field(out, section.key, field, prefix);
+    }
 }
 
 /// Renders the heading, source bullets, docs and possible values for one field.
@@ -68,7 +79,25 @@ fn render_field(out: &mut String, section: &str, field: &FieldMeta, prefix: &str
     let _ = writeln!(out);
     let _ = writeln!(out, "### {}", heading(field, &path));
     let _ = writeln!(out);
+    render_binding_meta(out, &path, field, prefix);
+    render_in_ui_meta(out, field);
 
+    let _ = writeln!(out);
+    let _ = writeln!(out, "{}", field.documentation.docs.trim());
+
+    if !field.documentation.values.is_empty() {
+        let _ = writeln!(out);
+        let _ = writeln!(out, "Possible values:");
+        let _ = writeln!(out);
+
+        for value_meta in field.documentation.values {
+            let _ = writeln!(out, "- `{}` - {}", value_meta.name, value_meta.help);
+        }
+    }
+}
+
+/// Renders environment, legacy, TOML, required, default and conflict bullets.
+fn render_binding_meta(out: &mut String, path: &str, field: &FieldMeta, prefix: &str) {
     if let Some(env) = field.binding.env {
         let _ = writeln!(out, "- Environment: `{prefix}{env}`");
     }
@@ -99,22 +128,6 @@ fn render_field(out: &mut String, section: &str, field: &FieldMeta, prefix: &str
             .collect::<Vec<_>>()
             .join(", ");
         let _ = writeln!(out, "- Conflicts: {names}");
-    }
-
-    render_in_ui_meta(out, field);
-
-    let _ = writeln!(out);
-    let _ = writeln!(out, "{}", field.documentation.docs.trim());
-
-    if !field.documentation.values.is_empty() {
-        let _ = writeln!(out);
-        let _ = writeln!(out, "Possible values:");
-
-        let _ = writeln!(out);
-
-        for value_meta in field.documentation.values {
-            let _ = writeln!(out, "- `{}` - {}", value_meta.name, value_meta.help);
-        }
     }
 }
 
