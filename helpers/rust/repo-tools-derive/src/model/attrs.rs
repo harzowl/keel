@@ -153,6 +153,15 @@ fn parse_flag(meta: &ParseNestedMeta<'_>, config: &mut FieldConfig) -> syn::Resu
 
 /// Parses value attributes; returns whether one matched.
 fn parse_value(meta: &ParseNestedMeta<'_>, config: &mut FieldConfig) -> syn::Result<bool> {
+    if parse_scalar_value(meta, config)? {
+        return Ok(true);
+    }
+
+    parse_ui_value(meta, config)
+}
+
+/// Parses scalar metadata attributes such as short, implicit and default.
+fn parse_scalar_value(meta: &ParseNestedMeta<'_>, config: &mut FieldConfig) -> syn::Result<bool> {
     if meta.path.is_ident("short") {
         config.short = Some(if meta.input.is_empty() || meta.input.peek(Token![,]) {
             None
@@ -179,7 +188,16 @@ fn parse_value(meta: &ParseNestedMeta<'_>, config: &mut FieldConfig) -> syn::Res
         }
 
         config.legacy_field = Some(original_name);
-    } else if meta.path.is_ident("in_ui") {
+    } else {
+        return Ok(false);
+    }
+
+    Ok(true)
+}
+
+/// Parses in-app metadata attributes such as control, range and format.
+fn parse_ui_value(meta: &ParseNestedMeta<'_>, config: &mut FieldConfig) -> syn::Result<bool> {
+    if meta.path.is_ident("in_ui") {
         config.ui.in_ui = Some(parse_in_ui(meta)?);
     } else if meta.path.is_ident("ui") {
         let control_name = meta.value()?.parse::<LitStr>()?.value();

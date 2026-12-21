@@ -19,9 +19,9 @@ fn interrupted_default_write_leaves_no_partial_file() {
     assert!(!temp.exists());
 }
 
-#[test]
-fn default_document_renders_sections_and_comments() {
-    let sections = [SectionMeta {
+/// Builds a one-section schema fixture with a single string setting.
+fn paths_section_fixture() -> [SectionMeta; 1] {
+    [SectionMeta {
         key: "paths",
         docs: "Filesystem paths.",
         fields: &[FieldMeta {
@@ -53,7 +53,12 @@ fn default_document_renders_sections_and_comments() {
         in_ui: None,
         ui: None,
         range: None,
-    }];
+    }]
+}
+
+#[test]
+fn default_document_renders_sections_and_comments() {
+    let sections = paths_section_fixture();
     let mut table = toml::Table::new();
 
     table.insert(
