@@ -22,18 +22,18 @@ pub struct DefaultConfigWrite {
 }
 
 /// Serializer helper that omits optional values that cannot be represented in TOML.
-pub fn insert_default_value<T: Serialize>(table: &mut Table, key: &str, setting_value: &T) {
-    if let Ok(converted) = Value::try_from(setting_value) {
+pub fn insert_default_value<T: Serialize>(table: &mut Table, key: &str, value: &T) {
+    if let Ok(converted) = Value::try_from(value) {
         table.insert(key.to_owned(), converted);
     }
 }
 
 /// Builds a TOML value from a settings value implementing [`DefaultDocument`].
 #[must_use]
-pub fn default_document<T: DefaultDocument>(settings_value: &T) -> Value {
+pub fn default_document<T: DefaultDocument>(value: &T) -> Value {
     let mut table = Table::new();
 
-    settings_value.write_default_document(&mut table);
+    value.write_default_document(&mut table);
 
     Value::Table(table)
 }
@@ -99,13 +99,13 @@ fn render_section(out: &mut String, section: &SectionMeta, table: &Table) {
             continue;
         }
 
-        let Some(field_value) = table.get(field.binding.key) else {
+        let Some(value) = table.get(field.binding.key) else {
             continue;
         };
 
         write_comment_block(out, field.documentation.docs);
 
-        let _ = writeln!(out, "{} = {}", field.binding.key, format_value(field_value));
+        let _ = writeln!(out, "{} = {}", field.binding.key, format_value(value));
     }
 }
 
@@ -123,8 +123,8 @@ fn write_comment_block(out: &mut String, docs: &str) {
 }
 
 /// Formats one TOML value in an inline, single-line representation.
-fn format_value(toml_value: &Value) -> String {
-    match toml_value {
+fn format_value(value: &Value) -> String {
+    match value {
         Value::String(text) => quote_toml_string(text),
         Value::Integer(number) => number.to_string(),
         Value::Float(number) => format!("{number:?}"),
@@ -150,7 +150,7 @@ fn format_inline(values: &[Value], open: &str, close: &str) -> String {
 fn format_table(table: &Table) -> String {
     let items = table
         .iter()
-        .map(|(key, field_value)| format!("{key} = {}", format_value(field_value)))
+        .map(|(key, item)| format!("{key} = {}", format_value(item)))
         .collect::<Vec<_>>()
         .join(", ");
 
@@ -158,10 +158,10 @@ fn format_table(table: &Table) -> String {
 }
 
 /// Quotes one TOML basic string with control characters escaped.
-fn quote_toml_string(text: &str) -> String {
+fn quote_toml_string(value: &str) -> String {
     let mut out = String::from("\"");
 
-    for character in text.chars() {
+    for character in value.chars() {
         match character {
             '"' => out.push_str("\\\""),
             '\\' => out.push_str("\\\\"),
@@ -186,14 +186,14 @@ fn atomic_write(path: &Path, bytes: &[u8]) -> Result<(), ConfigError> {
         fs::create_dir_all(parent).map_err(|source| write_error(path, source))?;
     }
 
-    let temporary = temp_path(path);
-    let write_result = atomic_write_with(path, &temporary, |file| file.write_all(bytes));
+    let temp = temp_path(path);
+    let result = atomic_write_with(path, &temp, |file| file.write_all(bytes));
 
-    if write_result.is_err() {
-        let _ = fs::remove_file(&temporary);
+    if result.is_err() {
+        let _ = fs::remove_file(&temp);
     }
 
-    write_result
+    result
 }
 
 /// Returns a unique sibling temporary path in the destination directory.
@@ -227,12 +227,12 @@ pub(super) fn atomic_write_with(
     temporary: &Path,
     apply: impl FnOnce(&mut File) -> std::io::Result<()>,
 ) -> Result<(), ConfigError> {
-    let write_result = write_temp_file(destination, temporary, apply);
+    let result = write_temp_file(destination, temporary, apply);
 
-    if write_result.is_err() {
+    if result.is_err() {
         let _ = fs::remove_file(temporary);
 
-        return write_result;
+        return result;
     }
 
     if destination.exists() {

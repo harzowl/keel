@@ -175,19 +175,19 @@ fn parse_scalar_value(meta: &ParseNestedMeta<'_>, config: &mut FieldConfig) -> s
             DefaultValue::Default
         } else {
             DefaultValue::Expr {
-                default_expr: Box::new(meta.value()?.parse()?),
+                value: Box::new(meta.value()?.parse()?),
             }
         };
     } else if meta.path.is_ident("default_text") {
         config.default_text = Some(meta.value()?.parse::<LitStr>()?.value());
     } else if meta.path.is_ident("legacy_field") {
-        let original_name = meta.value()?.parse::<LitStr>()?.value();
+        let value = meta.value()?.parse::<LitStr>()?.value();
 
-        if original_name.trim().is_empty() {
+        if value.trim().is_empty() {
             return Err(meta.error("legacy_field needs the original setting name"));
         }
 
-        config.legacy_field = Some(original_name);
+        config.legacy_field = Some(value);
     } else {
         return Ok(false);
     }
@@ -200,8 +200,8 @@ fn parse_ui_value(meta: &ParseNestedMeta<'_>, config: &mut FieldConfig) -> syn::
     if meta.path.is_ident("in_ui") {
         config.ui.in_ui = Some(parse_in_ui(meta)?);
     } else if meta.path.is_ident("ui") {
-        let control_name = meta.value()?.parse::<LitStr>()?.value();
-        config.ui.ui = Some(match control_name.as_str() {
+        let value = meta.value()?.parse::<LitStr>()?.value();
+        config.ui.ui = Some(match value.as_str() {
             "toggle" => UiKind::Toggle,
             "slider" => UiKind::Slider,
             "options" => UiKind::Options,
@@ -216,8 +216,8 @@ fn parse_ui_value(meta: &ParseNestedMeta<'_>, config: &mut FieldConfig) -> syn::
     } else if meta.path.is_ident("step") {
         config.ui.step = Some(parse_number(meta)?);
     } else if meta.path.is_ident("format") {
-        let format_name = meta.value()?.parse::<LitStr>()?.value();
-        config.ui.format = Some(match format_name.as_str() {
+        let value = meta.value()?.parse::<LitStr>()?.value();
+        config.ui.format = Some(match value.as_str() {
             "number" => UiFormat::Number,
             "clock" => UiFormat::Clock,
             _ => return Err(meta.error("format must be one of: number, clock")),
@@ -249,11 +249,11 @@ fn parse_conflicts(meta: &ParseNestedMeta<'_>) -> syn::Result<Vec<String>> {
     };
     let mut conflicts = Vec::new();
 
-    for expr_value in values {
+    for value in values {
         let syn::Expr::Lit(syn::ExprLit {
             lit: syn::Lit::Str(name),
             ..
-        }) = expr_value
+        }) = value
         else {
             return Err(meta.error("conflict expects field names as strings"));
         };
@@ -285,16 +285,16 @@ fn parse_in_ui(meta: &ParseNestedMeta<'_>) -> syn::Result<UiAttr> {
             label: page.value(),
         }),
         syn::Expr::Lit(syn::ExprLit {
-            lit: syn::Lit::Bool(hide_flag),
+            lit: syn::Lit::Bool(value),
             ..
-        }) if !hide_flag.value() => Ok(UiAttr::Hide),
+        }) if !value.value() => Ok(UiAttr::Hide),
         _ => Err(meta.error("in_ui expects a page name or false")),
     }
 }
 
 /// Parses a float or integer literal, including a leading minus sign.
 fn parse_number(meta: &ParseNestedMeta<'_>) -> syn::Result<f32> {
-    fn literal_number(expr: syn::Expr) -> Option<f32> {
+    fn value(expr: syn::Expr) -> Option<f32> {
         match expr {
             syn::Expr::Lit(syn::ExprLit {
                 lit: syn::Lit::Float(number),
@@ -305,7 +305,7 @@ fn parse_number(meta: &ParseNestedMeta<'_>) -> syn::Result<f32> {
                 ..
             }) => number.base10_parse::<f32>().ok(),
             syn::Expr::Unary(unary) if matches!(unary.op, syn::UnOp::Neg(_)) => {
-                literal_number(*unary.expr).map(|number| -number)
+                value(*unary.expr).map(|number| -number)
             }
             _ => None,
         }
@@ -313,7 +313,7 @@ fn parse_number(meta: &ParseNestedMeta<'_>) -> syn::Result<f32> {
 
     let expr: syn::Expr = meta.value()?.parse()?;
 
-    literal_number(expr).ok_or_else(|| meta.error("expected a number"))
+    value(expr).ok_or_else(|| meta.error("expected a number"))
 }
 
 /// Joins the doc lines and rejects empty, name-only or very short text, because
@@ -323,11 +323,11 @@ pub(crate) fn docs_for(attrs: &[Attribute], ident: &Ident, what: &str) -> syn::R
 
     for attr in attrs {
         if attr.path().is_ident("doc")
-            && let Meta::NameValue(name_value) = &attr.meta
+            && let Meta::NameValue(value) = &attr.meta
             && let Expr::Lit(ExprLit {
                 lit: Lit::Str(text),
                 ..
-            }) = &name_value.value
+            }) = &value.value
         {
             lines.push(text.value().trim().to_string());
         }

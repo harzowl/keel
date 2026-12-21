@@ -292,24 +292,24 @@ fn merge_fields(existing: &str, additions: &str) -> String {
     let mut fields: Vec<(String, String)> = existing
         .split(';')
         .filter_map(|entry| entry.split_once('='))
-        .map(|(field_name, field_value)| (field_name.to_owned(), field_value.to_owned()))
+        .map(|(name, value)| (name.to_owned(), value.to_owned()))
         .collect();
 
     for entry in additions.split(';') {
-        let Some((field_name, field_value)) = entry.split_once('=') else {
+        let Some((name, value)) = entry.split_once('=') else {
             continue;
         };
 
-        if let Some(existing) = fields.iter_mut().find(|(key, _)| key == field_name) {
-            existing.1 = field_value.to_owned();
+        if let Some(existing) = fields.iter_mut().find(|(key, _)| key == name) {
+            existing.1 = value.to_owned();
         } else {
-            fields.push((field_name.to_owned(), field_value.to_owned()));
+            fields.push((name.to_owned(), value.to_owned()));
         }
     }
 
     fields
         .into_iter()
-        .map(|(field_name, field_value)| format!("{field_name}={field_value}"))
+        .map(|(name, value)| format!("{name}={value}"))
         .collect::<Vec<_>>()
         .join(";")
 }
@@ -346,24 +346,24 @@ struct RecordedFields {
 
 impl RecordedFields {
     /// Appends `name=value`, inserting the separator after the first pair.
-    fn push(&mut self, field: &Field, field_value: impl std::fmt::Display) {
+    fn push(&mut self, field: &Field, value: impl std::fmt::Display) {
         if !self.text.is_empty() {
             self.text.push(';');
         }
 
         self.text.push_str(field.name());
         self.text.push('=');
-        self.text.push_str(&field_value.to_string());
+        self.text.push_str(&value.to_string());
     }
 }
 
 impl Visit for RecordedFields {
-    fn record_str(&mut self, field: &Field, text_value: &str) {
-        self.push(field, text_value);
+    fn record_str(&mut self, field: &Field, value: &str) {
+        self.push(field, value);
     }
 
-    fn record_debug(&mut self, field: &Field, field_value: &dyn std::fmt::Debug) {
-        let rendered = format!("{field_value:?}");
+    fn record_debug(&mut self, field: &Field, value: &dyn std::fmt::Debug) {
+        let rendered = format!("{value:?}");
 
         if field.name() == "frame_us"
             && let Ok(micros) = rendered.parse::<u64>()

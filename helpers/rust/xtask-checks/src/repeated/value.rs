@@ -28,9 +28,9 @@ fn constant_path_name(path: &syn::Path) -> Option<String> {
     }
 
     if segments.len() == 1 {
-        let leading_char = segments[0].chars().next()?;
+        let first = segments[0].chars().next()?;
 
-        if !leading_char.is_uppercase() {
+        if !first.is_uppercase() {
             return None;
         }
     }
@@ -44,7 +44,7 @@ pub(super) fn constant_value(expr: &Expr) -> Option<String> {
         Expr::Group(group) => constant_value(&group.expr),
         Expr::Paren(paren) => constant_value(&paren.expr),
         Expr::Reference(reference) => {
-            constant_value(&reference.expr).map(|normalized| format!("ref:{normalized}"))
+            constant_value(&reference.expr).map(|value| format!("ref:{value}"))
         }
         Expr::Lit(literal) => literal_value(&literal.lit),
         Expr::Unary(unary) if matches!(unary.op, syn::UnOp::Neg(_)) => negative_value(&unary.expr),
@@ -61,28 +61,28 @@ pub(super) fn constant_value(expr: &Expr) -> Option<String> {
 
 /// Normalizes one literal with its kind prefix.
 fn literal_value(literal: &syn::Lit) -> Option<String> {
-    let normalized = match literal {
-        syn::Lit::Str(text_literal) => format!("str:{:?}", text_literal.value()),
-        syn::Lit::ByteStr(bytes_literal) => format!("bytes:{:?}", bytes_literal.value()),
-        syn::Lit::Char(char_literal) => format!("char:{:?}", char_literal.value()),
-        syn::Lit::Int(int_literal) => format!("int:{}", int_literal.base10_digits()),
-        syn::Lit::Float(float_literal) => format!("float:{}", float_literal.base10_digits()),
-        syn::Lit::Bool(bool_literal) => format!("bool:{}", bool_literal.value),
-        syn::Lit::Byte(byte_literal) => format!("byte:{}", byte_literal.value()),
+    let value = match literal {
+        syn::Lit::Str(value) => format!("str:{:?}", value.value()),
+        syn::Lit::ByteStr(value) => format!("bytes:{:?}", value.value()),
+        syn::Lit::Char(value) => format!("char:{:?}", value.value()),
+        syn::Lit::Int(value) => format!("int:{}", value.base10_digits()),
+        syn::Lit::Float(value) => format!("float:{}", value.base10_digits()),
+        syn::Lit::Bool(value) => format!("bool:{}", value.value),
+        syn::Lit::Byte(value) => format!("byte:{}", value.value()),
         _ => return None,
     };
 
-    Some(normalized)
+    Some(value)
 }
 
 /// Normalizes a negated numeric literal without collapsing its kind.
 fn negative_value(expr: &Expr) -> Option<String> {
-    let normalized = constant_value(expr)?;
+    let value = constant_value(expr)?;
 
-    if let Some(rest) = normalized.strip_prefix("int:") {
+    if let Some(rest) = value.strip_prefix("int:") {
         Some(format!("int:-{rest}"))
     } else {
-        normalized
+        value
             .strip_prefix("float:")
             .map(|rest| format!("float:-{rest}"))
     }
@@ -132,10 +132,10 @@ fn constant_tuple(tuple: &syn::ExprTuple) -> Option<String> {
 
 /// Normalizes a repeated array literal whose value and length are constant.
 fn constant_repeat(repeat: &syn::ExprRepeat) -> Option<String> {
-    let repeated_value = constant_value(&repeat.expr)?;
+    let value = constant_value(&repeat.expr)?;
     let length = constant_value(&repeat.len)?;
 
-    Some(format!("repeat:[{repeated_value};{length}]"))
+    Some(format!("repeat:[{value};{length}]"))
 }
 
 /// Returns whether a path is test support, examples or build output.

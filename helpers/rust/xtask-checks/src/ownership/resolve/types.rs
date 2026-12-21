@@ -39,8 +39,8 @@ fn is_wrapper_path(path: &syn::Path) -> bool {
 
 /// Returns the first type argument of the final path segment.
 fn first_type_argument(path: &syn::Path) -> Option<&syn::Type> {
-    let final_segment = path.segments.last()?;
-    let syn::PathArguments::AngleBracketed(arguments) = &final_segment.arguments else {
+    let last = path.segments.last()?;
+    let syn::PathArguments::AngleBracketed(arguments) = &last.arguments else {
         return None;
     };
 
@@ -52,10 +52,10 @@ fn first_type_argument(path: &syn::Path) -> Option<&syn::Type> {
 
 /// Returns whether a path names a tracked standard collection.
 pub(super) fn is_collection_path(path: &syn::Path) -> bool {
-    let Some(final_segment) = path.segments.last() else {
+    let Some(last) = path.segments.last() else {
         return false;
     };
-    let name = final_segment.ident.to_string();
+    let name = last.ident.to_string();
 
     name == "Vec"
         || name == "VecDeque"
@@ -66,11 +66,10 @@ pub(super) fn is_collection_path(path: &syn::Path) -> bool {
 }
 
 /// Returns whether a path starts with a module keyword or workspace crate.
-pub(super) fn is_rooted(leading_segment: &str, crates: &HashSet<String>) -> bool {
-    let keyword =
-        leading_segment == "crate" || leading_segment == "self" || leading_segment == "super";
+pub(super) fn is_rooted(first: &str, crates: &HashSet<String>) -> bool {
+    let keyword = first == "crate" || first == "self" || first == "super";
 
-    keyword || crates.contains(leading_segment)
+    keyword || crates.contains(first)
 }
 
 impl TypeDecl {

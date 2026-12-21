@@ -87,8 +87,8 @@ pub(super) fn type_ident(ty: &Type) -> Option<String> {
 }
 
 /// Returns the method receiver when one is declared.
-pub(super) fn receiver(arguments: &Punctuated<FnArg, Token![,]>) -> Option<&Receiver> {
-    arguments.iter().find_map(|argument| match argument {
+pub(super) fn receiver(inputs: &Punctuated<FnArg, Token![,]>) -> Option<&Receiver> {
+    inputs.iter().find_map(|input| match input {
         FnArg::Receiver(receiver) => Some(receiver),
         FnArg::Typed(_) => None,
     })
@@ -100,8 +100,8 @@ pub(super) fn consuming_self(receiver: Option<&Receiver>) -> bool {
 }
 
 /// Returns whether the return type is exactly Self.
-pub(super) fn returns_self(return_type: &ReturnType) -> bool {
-    let ReturnType::Type(_, ty) = return_type else {
+pub(super) fn returns_self(output: &ReturnType) -> bool {
+    let ReturnType::Type(_, ty) = output else {
         return false;
     };
 
@@ -109,8 +109,8 @@ pub(super) fn returns_self(return_type: &ReturnType) -> bool {
 }
 
 /// Returns whether the return type wraps Self in Self, Option or Result.
-pub(super) fn returns_constructor(return_type: &ReturnType) -> bool {
-    let ReturnType::Type(_, ty) = return_type else {
+pub(super) fn returns_constructor(output: &ReturnType) -> bool {
+    let ReturnType::Type(_, ty) = output else {
         return false;
     };
 
@@ -165,12 +165,12 @@ fn is_self_type(ty: &Type) -> bool {
 
 /// Collects plain input parameter identifiers.
 pub(super) fn input_names(
-    arguments: &Punctuated<FnArg, Token![,]>,
+    inputs: &Punctuated<FnArg, Token![,]>,
 ) -> std::collections::HashSet<String> {
     let mut names = std::collections::HashSet::new();
 
-    for signature_argument in arguments {
-        let FnArg::Typed(argument) = signature_argument else {
+    for input in inputs {
+        let FnArg::Typed(argument) = input else {
             continue;
         };
 

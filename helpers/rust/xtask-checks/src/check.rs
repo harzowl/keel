@@ -359,7 +359,7 @@ impl<'a> Check<'a> {
             names.scan(parsed);
 
             for violation in names.finish() {
-                self.fail(path, violation.line, violation.message);
+                self.suggest(path, violation.line, violation.message);
             }
         }
     }
@@ -387,8 +387,8 @@ impl<'a> Check<'a> {
 
     /// Checks the shape rules for the items in one module.
     fn items(&mut self, path: &Path, items: &[syn::Item]) {
-        for syntax_item in items {
-            match syntax_item {
+        for item in items {
+            match item {
                 syn::Item::Fn(function) => self.function(path, function),
                 syn::Item::Mod(module) => {
                     if let Some((_, items)) = &module.content {

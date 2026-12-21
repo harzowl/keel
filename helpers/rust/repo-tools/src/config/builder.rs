@@ -42,7 +42,7 @@ struct DynamicAssignment {
     key: String,
 
     /// Value recorded in the audit trail.
-    recorded_value: String,
+    value: String,
 
     /// Whether the audit value is redacted.
     secret: bool,
@@ -136,26 +136,26 @@ impl<S> ConfigBuilder<S> {
 
     /// Records one dynamic assignment with the value visible in the audit trail.
     #[must_use]
-    pub fn assign(self, key: impl Into<String>, setting_value: impl Into<String>) -> Self {
-        self.record_dynamic(key, setting_value, false)
+    pub fn assign(self, key: impl Into<String>, value: impl Into<String>) -> Self {
+        self.record_dynamic(key, value, false)
     }
 
     /// Records one dynamic assignment whose value is redacted.
     #[must_use]
-    pub fn assign_secret(self, key: impl Into<String>, setting_value: impl Into<String>) -> Self {
-        self.record_dynamic(key, setting_value, true)
+    pub fn assign_secret(self, key: impl Into<String>, value: impl Into<String>) -> Self {
+        self.record_dynamic(key, value, true)
     }
 
     /// Appends one dynamic assignment with its redaction flag.
     fn record_dynamic(
         mut self,
         key: impl Into<String>,
-        setting_value: impl Into<String>,
+        value: impl Into<String>,
         secret: bool,
     ) -> Self {
         self.dynamic.push(DynamicAssignment {
             key: key.into(),
-            recorded_value: setting_value.into(),
+            value: value.into(),
             secret,
         });
 
@@ -176,7 +176,7 @@ impl<S: LoadSettings> ConfigBuilder<S> {
         } = S::load_from_options(args, &options)?;
 
         for assignment in self.dynamic {
-            audit.record_dynamic(assignment.key, assignment.recorded_value, assignment.secret);
+            audit.record_dynamic(assignment.key, assignment.value, assignment.secret);
         }
 
         let guards = match self.trace {

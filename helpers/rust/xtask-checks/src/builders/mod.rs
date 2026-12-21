@@ -112,18 +112,18 @@ impl Scanner {
 
     /// Walks module items, skipping test-only entries.
     fn items(&mut self, path: &Path, items: &[syn::Item]) {
-        for syntax_item in items {
-            if has_test_attribute(item_attributes(syntax_item)) {
+        for item in items {
+            if has_test_attribute(item_attributes(item)) {
                 continue;
             }
 
-            self.check_item(path, syntax_item);
+            self.item(path, item);
         }
     }
 
     /// Scans one non-test item.
-    fn check_item(&mut self, path: &Path, syntax_item: &syn::Item) {
-        match syntax_item {
+    fn item(&mut self, path: &Path, item: &syn::Item) {
+        match item {
             syn::Item::Struct(decl) => {
                 self.record_copy(&decl.ident, &decl.attrs);
                 self.fields(path, &decl.fields);
@@ -203,8 +203,8 @@ impl Scanner {
             return;
         };
 
-        for impl_item in &decl.items {
-            let ImplItem::Fn(method) = impl_item else {
+        for item in &decl.items {
+            let ImplItem::Fn(method) = item else {
                 continue;
             };
 
@@ -218,8 +218,8 @@ impl Scanner {
 
     /// Checks one inherent method for constructors, builder chains and defaults.
     fn impl_method(&mut self, path: &Path, owner: &str, method: &ImplItemFn) {
-        for method_argument in &method.sig.inputs {
-            if let FnArg::Typed(argument) = method_argument {
+        for input in &method.sig.inputs {
+            if let FnArg::Typed(argument) = input {
                 self.bare_defaults(path, &argument.attrs);
             }
         }

@@ -20,7 +20,7 @@ struct Constant {
     line: usize,
 
     /// Parsed integer value.
-    parsed_value: i128,
+    value: i128,
 }
 
 /// Accumulates constant-group violations for one parsed source file.
@@ -52,25 +52,21 @@ impl Scanner {
 fn check_items(items: &[syn::Item], violations: &mut Vec<Violation>) {
     let mut constants = Vec::new();
 
-    for syntax_item in items {
-        check_item(syntax_item, &mut constants, violations);
+    for item in items {
+        check_item(item, &mut constants, violations);
     }
 
     check_scope(constants, violations);
 }
 
 /// Collects one item's constants and descends into nested modules.
-fn check_item(
-    syntax_item: &syn::Item,
-    constants: &mut Vec<Constant>,
-    violations: &mut Vec<Violation>,
-) {
-    match syntax_item {
-        syn::Item::Const(constant) => collect(
-            &constant.ident,
-            &constant.ty,
-            &constant.expr,
-            constant.span().start().line,
+fn check_item(item: &syn::Item, constants: &mut Vec<Constant>, violations: &mut Vec<Violation>) {
+    match item {
+        syn::Item::Const(item) => collect(
+            &item.ident,
+            &item.ty,
+            &item.expr,
+            item.span().start().line,
             constants,
         ),
         syn::Item::Mod(module) => {
@@ -78,7 +74,7 @@ fn check_item(
                 check_items(items, violations);
             }
         }
-        syn::Item::Impl(impl_block) => check_impl_constants(&impl_block.items, violations),
+        syn::Item::Impl(item) => check_impl_constants(&item.items, violations),
         _ => {}
     }
 }
@@ -88,12 +84,12 @@ fn check_impl_constants(items: &[syn::ImplItem], violations: &mut Vec<Violation>
     let mut associated = Vec::new();
 
     for entry in items {
-        if let syn::ImplItem::Const(constant) = entry {
+        if let syn::ImplItem::Const(value) = entry {
             collect(
-                &constant.ident,
-                &constant.ty,
-                &constant.expr,
-                constant.span().start().line,
+                &value.ident,
+                &value.ty,
+                &value.expr,
+                value.span().start().line,
                 &mut associated,
             );
         }
@@ -116,15 +112,11 @@ fn collect(
         return;
     }
 
-    let Some(parsed_value) = integer_value(expr) else {
+    let Some(value) = integer_value(expr) else {
         return;
     };
 
-    constants.push(Constant {
-        name,
-        line,
-        parsed_value,
-    });
+    constants.push(Constant { name, line, value });
 }
 
 /// Returns whether the type is a primitive integer.
@@ -202,11 +194,11 @@ fn integer_value(expr: &syn::Expr) -> Option<i128> {
     let syn::Expr::Lit(expr) = expr else {
         return None;
     };
-    let syn::Lit::Int(int_literal) = &expr.lit else {
+    let syn::Lit::Int(value) = &expr.lit else {
         return None;
     };
 
-    int_literal.base10_parse().ok()
+    value.base10_parse().ok()
 }
 
 /// Reports groups of at least three distinct variant-like constants.
@@ -254,12 +246,12 @@ fn is_enum_group(group: &[&Constant]) -> bool {
     let mut values = std::collections::BTreeSet::new();
 
     for constant in group {
-        if !values.insert(constant.parsed_value) {
+        if !values.insert(constant.value) {
             return false;
         }
     }
 
     !values
         .iter()
-        .all(|parsed_value| *parsed_value > 0 && (*parsed_value as u128).is_power_of_two())
+        .all(|value| *value > 0 && (*value as u128).is_power_of_two())
 }

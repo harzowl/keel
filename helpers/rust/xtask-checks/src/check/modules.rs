@@ -162,8 +162,8 @@ fn module_base(path: &Path) -> PathBuf {
 fn module_declarations(items: &[syn::Item]) -> Vec<ModuleDeclaration> {
     let mut modules = Vec::new();
 
-    for syntax_item in items {
-        let syn::Item::Mod(module) = syntax_item else {
+    for item in items {
+        let syn::Item::Mod(module) = item else {
             continue;
         };
 

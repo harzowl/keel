@@ -36,14 +36,14 @@ impl Leaf {
             let assignment_source = #source_expr;
         });
 
-        let combined_source = sources
+        let value = sources
             .into_iter()
             .reduce(|left, right| quote!(#left.or(#right)))
             .expect("every leaf has at least one source");
-        let resolved_source = resolved_value(self, &combined_source);
+        let value = resolved_value(self, &value);
 
         tokens.push(quote! {
-            let #ident = #resolved_source;
+            let #ident = #value;
             let audit_value = if #secret {
                 "[redacted]".to_owned()
             } else {

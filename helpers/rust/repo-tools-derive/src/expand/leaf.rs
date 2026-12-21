@@ -99,7 +99,7 @@ impl FieldPart {
             file,
             arg,
             resolve,
-            value_expr: quote!(#ident),
+            value: quote!(#ident),
             target,
             collect: TokenStream::new(),
             meta: Some(leaf.meta()),
@@ -317,30 +317,30 @@ fn file_source(leaf: &Leaf) -> SourceTokens {
 }
 
 /// Applies the optional/required/default rules to a source expression.
-fn resolved_value(leaf: &Leaf, source_value: &TokenStream) -> TokenStream {
+fn resolved_value(leaf: &Leaf, value: &TokenStream) -> TokenStream {
     if leaf.flags.optional {
-        return quote!(#source_value);
+        return quote!(#value);
     }
 
     if leaf.flags.required {
         return quote!(
-            #source_value.ok_or_else(|| ::repo_tools::config::ConfigError::Missing { key: id.clone() })?
+            #value.ok_or_else(|| ::repo_tools::config::ConfigError::Missing { key: id.clone() })?
         );
     }
 
     match &leaf.fallback.default {
-        DefaultValue::Default => quote!(#source_value.unwrap_or_default()),
-        DefaultValue::Expr { default_expr: expr } => quote!(#source_value.unwrap_or(#expr)),
-        DefaultValue::None => quote!(#source_value.expect("macro validated the field")),
+        DefaultValue::Default => quote!(#value.unwrap_or_default()),
+        DefaultValue::Expr { value: expr } => quote!(#value.unwrap_or(#expr)),
+        DefaultValue::None => quote!(#value.expect("macro validated the field")),
     }
 }
 
 /// Makes the flag take zero or one value and default to the expression's display text.
-fn implicit_arg(implicit_value: &Expr) -> TokenStream {
+fn implicit_arg(value: &Expr) -> TokenStream {
     quote! {
         arg = arg
             .num_args(0..=1)
-            .default_missing_value((#implicit_value).to_string());
+            .default_missing_value((#value).to_string());
     }
 }
 

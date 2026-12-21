@@ -6,19 +6,19 @@ pub enum UiValue {
     /// Boolean toggle state.
     Bool {
         /// Current toggle value.
-        setting_value: bool,
+        value: bool,
     },
 
     /// Text spelling of an enumerated value.
     Text {
         /// Current spelling or requested replacement.
-        setting_value: String,
+        value: String,
     },
 
     /// Numeric slider value.
     Number {
         /// Current value on the slider's numeric range.
-        setting_value: f32,
+        value: f32,
     },
 }
 

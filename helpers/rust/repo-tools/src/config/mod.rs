@@ -84,30 +84,30 @@ pub enum ConfigError {
     SetMissingValue,
 
     /// `--set` had no `=`.
-    #[error("--set expects KEY=VALUE, got '{pair}'")]
+    #[error("--set expects KEY=VALUE, got '{value}'")]
     SetFormat {
         /// Pair exactly as the user wrote it.
-        pair: String,
+        value: String,
     },
 
     /// A `--set` path matched no field in the schema.
-    #[error("unknown setting '{setting_path}'{hint}")]
+    #[error("unknown setting '{value}'{hint}")]
     UnknownSetting {
         /// Dotted setting path that was not found.
-        setting_path: String,
+        value: String,
 
         /// Suggestion or fallback text after the quoted path.
         hint: String,
     },
 
     /// A TOML key named an unknown setting.
-    #[error("cannot parse {path}: unknown setting '{setting_path}'{hint}")]
+    #[error("cannot parse {path}: unknown setting '{value}'{hint}")]
     UnknownConfigKey {
         /// Config file that contained the key.
         path: PathBuf,
 
         /// Dotted setting path that was not found.
-        setting_path: String,
+        value: String,
 
         /// Suggestion or fallback text after the quoted path.
         hint: String,
@@ -187,57 +187,55 @@ pub fn apply_set_args(
     let mut values = HashMap::new();
 
     for pair in pairs {
-        let (setting_path, setting_value) = pair
-            .split_once('=')
-            .ok_or_else(|| ConfigError::SetFormat { pair: pair.clone() })?;
+        let (key, value) = pair.split_once('=').ok_or_else(|| ConfigError::SetFormat {
+            value: pair.clone(),
+        })?;
 
-        if !targets.iter().any(|target| target == setting_path) {
-            return Err(unknown_setting(setting_path, targets));
+        if !targets.iter().any(|target| target == key) {
+            return Err(unknown_setting(key, targets));
         }
 
-        values.insert(setting_path.to_string(), setting_value.to_string());
+        values.insert(key.to_string(), value.to_string());
     }
 
-    for (setting_path, setting_value) in values {
-        kept.push(OsString::from(format!(
-            "--set.{setting_path}={setting_value}"
-        )));
+    for (key, value) in values {
+        kept.push(OsString::from(format!("--set.{key}={value}")));
     }
 
     Ok(kept)
 }
 
 /// Builds the unknown-setting error with the closest candidate.
-fn unknown_setting(setting_path: &str, candidates: &[String]) -> ConfigError {
+fn unknown_setting(value: &str, candidates: &[String]) -> ConfigError {
     ConfigError::UnknownSetting {
-        setting_path: setting_path.to_string(),
-        hint: suggestion_hint(setting_path, candidates),
+        value: value.to_string(),
+        hint: suggestion_hint(value, candidates),
     }
 }
 
 /// Builds the unknown-key error for a config file.
-fn unknown_config_key(setting_path: &str, candidates: &[String], path: &Path) -> ConfigError {
+fn unknown_config_key(value: &str, candidates: &[String], path: &Path) -> ConfigError {
     ConfigError::UnknownConfigKey {
         path: path.to_path_buf(),
-        setting_path: setting_path.to_string(),
-        hint: suggestion_hint(setting_path, candidates),
+        value: value.to_string(),
+        hint: suggestion_hint(value, candidates),
     }
 }
 
 /// Returns the suffix after the quoted path: a suggestion or a `--help`
 /// pointer.
-fn suggestion_hint(setting_path: &str, candidates: &[String]) -> String {
-    suggest(setting_path, candidates).map_or_else(
+fn suggestion_hint(value: &str, candidates: &[String]) -> String {
+    suggest(value, candidates).map_or_else(
         || "; run --help to list settings".to_string(),
         |suggestion| format!("; did you mean '{suggestion}'?"),
     )
 }
 
 /// Picks the highest-scoring Jaro–Winkler candidate above `0.82`.
-fn suggest(requested_path: &str, candidates: &[String]) -> Option<String> {
+fn suggest(value: &str, candidates: &[String]) -> Option<String> {
     candidates
         .iter()
-        .map(|candidate| (strsim::jaro_winkler(requested_path, candidate), candidate))
+        .map(|candidate| (strsim::jaro_winkler(value, candidate), candidate))
         .filter(|(score, _)| *score > 0.82)
         .max_by(|left, right| left.0.total_cmp(&right.0))
         .map(|(_, candidate)| candidate.clone())
@@ -394,12 +392,12 @@ pub fn parse_config<T: DeserializeOwned>(
     path: &Path,
     known: &[String],
 ) -> Result<T, ConfigError> {
-    let document: toml::Value = toml::from_str(text).map_err(|source| ConfigError::Parse {
+    let value: toml::Value = toml::from_str(text).map_err(|source| ConfigError::Parse {
         path: path.to_path_buf(),
         source,
     })?;
     let mut found = Vec::new();
-    flatten_keys("", &document, &mut found);
+    flatten_keys("", &value, &mut found);
 
     for key in found {
         if !known
@@ -417,8 +415,8 @@ pub fn parse_config<T: DeserializeOwned>(
 }
 
 /// Collects every table and leaf path from a TOML value.
-fn flatten_keys(prefix: &str, node: &toml::Value, out: &mut Vec<String>) {
-    let Some(table) = node.as_table() else {
+fn flatten_keys(prefix: &str, value: &toml::Value, out: &mut Vec<String>) {
+    let Some(table) = value.as_table() else {
         if !prefix.is_empty() {
             out.push(prefix.to_string());
         }
