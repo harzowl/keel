@@ -50,6 +50,7 @@ impl Leaf {
         let required = self.flags.required;
         let config = self.flags.config;
         let implicit = self.fallback.implicit.is_some();
+        let switch = self.flags.boolean;
         let values = if self.flags.value_enum {
             let inner = &self.core.inner;
 
@@ -74,6 +75,7 @@ impl Leaf {
                 config: #config,
                 required: #required,
                 implicit: #implicit,
+                switch: #switch,
                 conflicts: &[#(#conflicts),*],
             },
             documentation: ::repo_tools::config::FieldDocumentation {

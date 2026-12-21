@@ -51,6 +51,9 @@ pub(super) struct LeafFlags {
     /// Whether the type implements `ValueEnum`.
     pub(super) value_enum: bool,
 
+    /// Whether the field is a boolean switch.
+    pub(super) boolean: bool,
+
     /// Whether this field's audit value is redacted.
     pub(super) secret: bool,
 
