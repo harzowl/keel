@@ -7,6 +7,7 @@ mod check;
 mod config;
 mod consts;
 mod docs;
+mod ownership;
 mod repeated;
 mod scalability;
 mod shadows;

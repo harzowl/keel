@@ -2,6 +2,10 @@ use std::path::PathBuf;
 
 use super::*;
 
+mod ownership;
+mod ownership_resolution;
+mod ownership_support;
+
 fn spacing_failures(text: &str) -> Vec<spacing::SpacingFailure> {
     spacing::failures(text)
 }

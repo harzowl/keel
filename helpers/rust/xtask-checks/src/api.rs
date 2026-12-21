@@ -65,7 +65,7 @@ fn visit_item(item: &syn::Item, test_support: bool, violations: &mut Vec<Violati
 }
 
 /// Returns the outer attributes of one item.
-fn item_attributes(item: &syn::Item) -> &[syn::Attribute] {
+pub(crate) fn item_attributes(item: &syn::Item) -> &[syn::Attribute] {
     match item {
         syn::Item::Const(item) => &item.attrs,
         syn::Item::Enum(item) => &item.attrs,

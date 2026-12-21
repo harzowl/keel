@@ -16,6 +16,7 @@ use crate::api;
 use crate::config::Config;
 use crate::consts;
 use crate::docs;
+use crate::ownership;
 use crate::repeated;
 use crate::scalability;
 use crate::shadows;
@@ -46,6 +47,12 @@ pub(crate) fn run(config: &Config) -> Vec<String> {
         check.fail(&failure.path, failure.line, failure.message);
     }
 
+    let ownership = std::mem::take(&mut check.ownership);
+
+    for failure in ownership.finish(&check.config.ownership_exempt_prefixes) {
+        check.fail(&failure.path, failure.line, failure.message);
+    }
+
     check.failures
 }
 
@@ -68,6 +75,9 @@ struct Check<'a> {
 
     /// Repeated constant constructor arguments and struct-literal fields.
     repeated: repeated::Scanner,
+
+    /// Function ownership constructors, mutators and owner-first helpers.
+    ownership: ownership::Scanner,
 
     /// Files that are external modules compiled only under `#[cfg(test)]`.
     test_files: HashSet<PathBuf>,
@@ -99,6 +109,7 @@ impl<'a> Check<'a> {
                 config.check_layout_tables,
             ),
             repeated: repeated::Scanner::new(config),
+            ownership: ownership::Scanner::new(),
             test_files,
         }
     }
@@ -196,6 +207,10 @@ impl<'a> Check<'a> {
 
         if self.config.check_repeated_values {
             self.repeated.file(path, parsed);
+        }
+
+        if self.config.check_function_ownership && !test_support {
+            self.ownership.file(path, parsed);
         }
     }
 

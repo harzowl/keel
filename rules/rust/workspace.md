@@ -38,6 +38,7 @@ strip = "symbols"
 
 ## Workspace checks
 
+- The shared repository checks enforce the mechanical function ownership rules from `rules/rust/function-ownership.md` when `check_function_ownership` is enabled in `xtask.toml`; enable it with narrow reviewed `ownership_exempt_prefixes` during rollout instead of adding local scanners.
 - Run the shared repository check from a root `xtask` crate when the workspace needs project-local checks, generated-reference checks or multiple source roots. Keep project-local API rules there and delegate shared source, documentation and scalability rules to `repo-kit-checks`.
 - Add `.cargo/config.toml` with an `xtask` alias for `cargo run --package xtask --` when the workspace uses an `xtask` runner.
 - On Linux GNU targets, configure packed relative relocations in `.cargo/config.toml` with `rustflags = ["-C", "link-arg=-Wl,-z,pack-relative-relocs"]` under `cfg(all(target_os = "linux", target_env = "gnu"))`. Document the minimum glibc and binutils requirement; do not enable it for musl or non-GNU targets.

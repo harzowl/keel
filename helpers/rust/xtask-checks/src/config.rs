@@ -7,8 +7,10 @@ use serde::Deserialize;
 
 /// Settings controlling a repository check run.
 ///
-/// Every field defaults to strict checking. Load a repository configuration
-/// from an `xtask.toml` file with [`Config::load`] or parse inline TOML with
+/// Every field defaults to strict checking except the opt-in function
+/// ownership check, which starts disabled until a consumer enables it after
+/// reviewing path exemptions. Load a repository configuration from an
+/// `xtask.toml` file with [`Config::load`] or parse inline TOML with
 /// [`Config::from_toml`]; omitted keys keep their default value and unknown
 /// keys are rejected.
 #[derive(Debug, Clone, Deserialize)]
@@ -49,6 +51,12 @@ pub struct Config {
 
     /// Whether hand-written layout tables paired with positional reads are reported.
     pub check_layout_tables: bool,
+
+    /// Whether crate-visible free function ownership rules are reported.
+    pub check_function_ownership: bool,
+
+    /// Repository-relative path prefixes exempt from function ownership checks.
+    pub ownership_exempt_prefixes: Vec<PathBuf>,
 
     /// Occurrences that trigger a repeated-value finding at the default file threshold.
     pub repeated_value_min_occurrences: usize,
@@ -99,6 +107,8 @@ impl Default for Config {
             check_repeated_values: true,
             check_matches_guards: true,
             check_layout_tables: true,
+            check_function_ownership: false,
+            ownership_exempt_prefixes: Vec::new(),
             repeated_value_min_occurrences: 4,
             repeated_value_min_files: 2,
             repeated_value_cross_file_occurrences: 3,
