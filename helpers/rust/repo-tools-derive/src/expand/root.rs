@@ -115,13 +115,16 @@ fn load_fn() -> TokenStream {
         pub fn try_load_from(
             args: impl IntoIterator<Item = impl Into<std::ffi::OsString>>,
         ) -> Result<Self, ::repo_tools::config::ConfigError> {
-            Self::try_load_from_with_audit(args).map(|(settings, _audit)| settings)
+            Self::try_load_from_with_audit(args).map(|loaded| loaded.settings)
         }
 
         /// Parses settings and returns the assignment audit trail.
         pub fn try_load_from_with_audit(
             args: impl IntoIterator<Item = impl Into<std::ffi::OsString>>,
-        ) -> Result<(Self, ::repo_tools::config::ConfigAudit), ::repo_tools::config::ConfigError> {
+        ) -> Result<
+            ::repo_tools::config::SettingsLoad<Self>,
+            ::repo_tools::config::ConfigError,
+        > {
             <Self as ::repo_tools::config::LoadSettings>::load_from_options(
                 args.into_iter().map(Into::into).collect(),
                 &::repo_tools::config::LoadOptions::default(),
@@ -156,7 +159,10 @@ pub(crate) fn load_trait(
             fn load_from_options(
                 args: Vec<std::ffi::OsString>,
                 options: &::repo_tools::config::LoadOptions,
-            ) -> Result<(Self, ::repo_tools::config::ConfigAudit), ::repo_tools::config::ConfigError> {
+            ) -> Result<
+                ::repo_tools::config::SettingsLoad<Self>,
+                ::repo_tools::config::ConfigError,
+            > {
                 #body
             }
         }
@@ -206,6 +212,6 @@ fn load_trait_body(
             #env_prefix,
             &mut audit,
         )?;
-        Ok((settings, audit))
+        Ok(::repo_tools::config::SettingsLoad { settings, audit })
     }
 }

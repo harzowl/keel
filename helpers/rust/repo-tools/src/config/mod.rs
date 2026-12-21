@@ -29,17 +29,20 @@ use std::path::{Path, PathBuf};
 
 use serde::de::DeserializeOwned;
 
+mod args;
 mod audit;
 mod builder;
 mod default_file;
 mod meta;
 mod paths;
 
+use args::split_set_args;
+
 #[cfg(test)]
 mod tests;
 
 pub use audit::{AssignmentSource, ConfigAudit, SettingAssignment};
-pub use builder::{ConfigBuilder, Loaded};
+pub use builder::{ConfigBuilder, Loaded, SettingsLoad};
 pub use default_file::{
     DefaultConfigWrite, DefaultDocument, default_document, insert_default_value,
     render_default_config, write_default_config_file,
@@ -181,7 +184,7 @@ pub fn apply_set_args(
     args: Vec<OsString>,
     targets: &[String],
 ) -> Result<Vec<OsString>, ConfigError> {
-    let (mut kept, pairs) = split_set_args(args)?;
+    let args::SetArguments { mut kept, pairs } = split_set_args(args)?;
     let mut values = HashMap::new();
 
     for pair in pairs {
@@ -201,31 +204,6 @@ pub fn apply_set_args(
     }
 
     Ok(kept)
-}
-
-/// Separates `--set` pairs from the arguments passed to clap.
-fn split_set_args(args: Vec<OsString>) -> Result<(Vec<OsString>, Vec<String>), ConfigError> {
-    let mut pairs = Vec::new();
-    let mut kept = Vec::new();
-    let mut iter = args.into_iter();
-    kept.push(iter.next().unwrap_or_else(|| OsString::from("app")));
-
-    while let Some(arg) = iter.next() {
-        if arg == "--set" {
-            pairs.push(
-                iter.next()
-                    .ok_or(ConfigError::SetMissingValue)?
-                    .to_string_lossy()
-                    .into_owned(),
-            );
-        } else if let Some(value) = arg.to_str().and_then(|arg| arg.strip_prefix("--set=")) {
-            pairs.push(value.to_string());
-        } else {
-            kept.push(arg);
-        }
-    }
-
-    Ok((kept, pairs))
 }
 
 /// Builds the unknown-setting error with the closest candidate.
@@ -368,7 +346,7 @@ pub trait LoadSettings: Sized {
     fn load_from_options(
         args: Vec<std::ffi::OsString>,
         options: &LoadOptions,
-    ) -> Result<(Self, ConfigAudit), ConfigError>;
+    ) -> Result<SettingsLoad<Self>, ConfigError>;
 }
 
 /// Reads a config file, creating the default file when missing and enabled.

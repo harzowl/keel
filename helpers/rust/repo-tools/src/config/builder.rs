@@ -6,6 +6,15 @@ use crate::trace::{TraceGuards, TraceOptions, init as init_trace};
 
 use super::{ConfigAudit, ConfigError, LoadOptions, LoadSettings};
 
+/// Settings values paired with the assignment audit trail from one load.
+pub struct SettingsLoad<S> {
+    /// Resolved settings values.
+    pub settings: S,
+
+    /// Recorded setting assignments and their sources.
+    pub audit: ConfigAudit,
+}
+
 /// Settings returned by the configuration builder with their audit trail and guards.
 pub struct Loaded<S> {
     /// Resolved settings values.
@@ -21,6 +30,18 @@ pub struct Loaded<S> {
 /// Closure that builds trace options after settings are loaded.
 type TraceBuilder<S> = Box<dyn FnOnce(&S) -> TraceOptions>;
 
+/// One dynamic assignment queued before the load resolves.
+struct DynamicAssignment {
+    /// Dotted setting path assigned by the caller.
+    key: String,
+
+    /// Value recorded in the audit trail.
+    value: String,
+
+    /// Whether the audit value is redacted.
+    secret: bool,
+}
+
 /// Configures one settings load and optional shared trace initialization.
 pub struct ConfigBuilder<S> {
     /// Explicit argument vector; `None` uses the process arguments.
@@ -33,7 +54,7 @@ pub struct ConfigBuilder<S> {
     trace: Option<TraceRequest<S>>,
 
     /// Dynamic assignments recorded before loading completes.
-    dynamic: Vec<(String, String, bool)>,
+    dynamic: Vec<DynamicAssignment>,
 
     /// Keeps the settings type parameter without storing a value.
     marker: PhantomData<fn() -> S>,
@@ -126,7 +147,11 @@ impl<S> ConfigBuilder<S> {
         value: impl Into<String>,
         secret: bool,
     ) -> Self {
-        self.dynamic.push((key.into(), value.into(), secret));
+        self.dynamic.push(DynamicAssignment {
+            key: key.into(),
+            value: value.into(),
+            secret,
+        });
 
         self
     }
@@ -139,10 +164,13 @@ impl<S: LoadSettings> ConfigBuilder<S> {
             write_default_config: self.write_default_config,
         };
         let args = self.args.unwrap_or_else(|| std::env::args_os().collect());
-        let (settings, mut audit) = S::load_from_options(args, &options)?;
+        let SettingsLoad {
+            settings,
+            mut audit,
+        } = S::load_from_options(args, &options)?;
 
-        for (key, value, secret) in self.dynamic {
-            audit.record_dynamic(key, value, secret);
+        for assignment in self.dynamic {
+            audit.record_dynamic(assignment.key, assignment.value, assignment.secret);
         }
 
         let guards = match self.trace {
