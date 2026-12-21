@@ -48,7 +48,7 @@ pub(crate) struct ScanResult {
     pub(crate) failures: Vec<Failure>,
 
     /// Similar-struct suggestions for review.
-    pub(crate) warnings: Vec<Failure>,
+    pub(crate) suggestions: Vec<Failure>,
 }
 
 /// Accumulates struct records across production source files.
@@ -95,7 +95,7 @@ impl Scanner {
     /// Runs cross-file checks and returns failures and similarity suggestions.
     pub(crate) fn findings(self) -> ScanResult {
         let mut failures = Vec::new();
-        let mut warnings = Vec::new();
+        let mut suggestions = Vec::new();
 
         if self.check_struct_size {
             rules::push_failures(
@@ -106,16 +106,23 @@ impl Scanner {
             );
         }
 
-        similar::push_warnings(&self.records, &mut warnings);
+        similar::push_suggestions(&self.records, &mut suggestions);
 
         failures.sort_unstable_by_key(|failure| {
             (failure.line, failure.message.clone(), failure.path.clone())
         });
-        warnings.sort_unstable_by_key(|warning| {
-            (warning.line, warning.message.clone(), warning.path.clone())
+        suggestions.sort_unstable_by_key(|suggestion| {
+            (
+                suggestion.line,
+                suggestion.message.clone(),
+                suggestion.path.clone(),
+            )
         });
 
-        ScanResult { failures, warnings }
+        ScanResult {
+            failures,
+            suggestions,
+        }
     }
 
     /// Walks module items, skipping test-only entries.

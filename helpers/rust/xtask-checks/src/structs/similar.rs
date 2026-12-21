@@ -31,7 +31,7 @@ struct Thresholds {
 }
 
 /// Evaluates near-duplicate struct suggestions across named struct records.
-pub(super) fn push_warnings(records: &[Record], warnings: &mut Vec<Failure>) {
+pub(super) fn push_suggestions(records: &[Record], suggestions: &mut Vec<Failure>) {
     let candidates = build_candidates(records);
     let thresholds = Thresholds {
         min_shared: MIN_SHARED_FIELDS,
@@ -46,8 +46,8 @@ pub(super) fn push_warnings(records: &[Record], warnings: &mut Vec<Failure>) {
             continue;
         }
 
-        if let Some(warning) = cluster_warning(members, &candidates) {
-            warnings.push(warning);
+        if let Some(suggestion) = cluster_suggestion(members, &candidates) {
+            suggestions.push(suggestion);
         }
     }
 }
@@ -101,7 +101,7 @@ fn clusters(candidates: &[Candidate<'_>], parents: &mut [usize]) -> BTreeMap<usi
 }
 
 /// Builds one suggestion warning using the earliest source record.
-fn cluster_warning(members: &[usize], candidates: &[Candidate<'_>]) -> Option<Failure> {
+fn cluster_suggestion(members: &[usize], candidates: &[Candidate<'_>]) -> Option<Failure> {
     let mut chosen: Vec<&Candidate<'_>> = members
         .iter()
         .filter_map(|index| candidates.get(*index))

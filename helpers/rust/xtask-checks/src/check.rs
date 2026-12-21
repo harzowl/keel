@@ -30,7 +30,7 @@ use crate::tokens::{
 };
 use modules::{collect_files, external_test_modules};
 
-/// Failures and non-fatal warnings from one repository check run.
+/// Failures, warnings and suggestions from one repository check run.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct CheckReport {
     /// Formatted `path:line: message` failures that make the check fail.
@@ -38,6 +38,9 @@ pub struct CheckReport {
 
     /// Formatted `path:line: warning: message` advisories that do not fail the check.
     pub warnings: Vec<String>,
+
+    /// Formatted `path:line: suggestion: message` improvement ideas that do not fail the check.
+    pub suggestions: Vec<String>,
 }
 
 impl CheckReport {
@@ -46,10 +49,14 @@ impl CheckReport {
         self.failures.is_empty()
     }
 
-    /// Prints warnings and failures to standard error in stable order.
+    /// Prints warnings, suggestions and failures to standard error in stable order.
     pub fn print(&self) {
         for warning in &self.warnings {
             eprintln!("{warning}");
+        }
+
+        for suggestion in &self.suggestions {
+            eprintln!("{suggestion}");
         }
 
         for failure in &self.failures {
@@ -107,13 +114,14 @@ impl Config {
             check.fail(&failure.path, failure.line, failure.message);
         }
 
-        for warning in struct_findings.warnings {
-            check.warn(&warning.path, warning.line, warning.message);
+        for suggestion in struct_findings.suggestions {
+            check.suggest(&suggestion.path, suggestion.line, suggestion.message);
         }
 
         CheckReport {
             failures: check.state.failures,
             warnings: check.state.warnings,
+            suggestions: check.state.suggestions,
         }
     }
 }
@@ -134,6 +142,9 @@ struct CheckState {
 
     /// Formatted `path:line: warning: message` advisories.
     warnings: Vec<String>,
+
+    /// Formatted `path:line: suggestion: message` improvement ideas.
+    suggestions: Vec<String>,
 
     /// Token windows seen so far, keyed by their hash.
     windows: HashMap<u64, Vec<Window>>,
@@ -192,6 +203,7 @@ impl<'a> Check<'a> {
             state: CheckState {
                 failures: Vec::new(),
                 warnings: Vec::new(),
+                suggestions: Vec::new(),
                 windows: HashMap::new(),
                 reported: HashSet::new(),
             },
@@ -485,6 +497,15 @@ impl<'a> Check<'a> {
     fn warn(&mut self, path: &Path, line: usize, message: impl Into<String>) {
         self.state.warnings.push(format!(
             "{}:{line}: warning: {}",
+            path.display(),
+            message.into()
+        ));
+    }
+
+    /// Records one non-fatal improvement suggestion for a file and line.
+    fn suggest(&mut self, path: &Path, line: usize, message: impl Into<String>) {
+        self.state.suggestions.push(format!(
+            "{}:{line}: suggestion: {}",
             path.display(),
             message.into()
         ));
