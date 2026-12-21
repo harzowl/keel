@@ -94,3 +94,23 @@ fn nested_sections_render_full_markdown_and_default_paths() {
     );
     assert!(rendered.contains("slot_1 = \"1\""), "{rendered}");
 }
+
+#[test]
+#[serial_test::serial]
+fn nested_sections_fill_missing_default_settings() {
+    let home = tempfile::tempdir().expect("config home");
+    let path = home.path().join("nested").join("nested.toml");
+
+    std::fs::create_dir_all(path.parent().expect("config parent")).expect("config dir");
+    std::fs::write(&path, "[inputs]\nmove_up = \"Up\"\n").expect("write config");
+
+    temp_env::with_var("XDG_CONFIG_HOME", Some(home.path()), || {
+        let settings = load(&["nested"]);
+        let text = std::fs::read_to_string(&path).expect("updated config");
+
+        assert_eq!(settings.inputs.move_up, "Up");
+        assert_eq!(settings.inputs.weapon_categories.slot_1, "1");
+        assert!(text.contains("[inputs.weapon_categories]"), "{text}");
+        assert!(text.contains("slot_1 = \"1\""), "{text}");
+    });
+}
