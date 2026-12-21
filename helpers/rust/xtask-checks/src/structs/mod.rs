@@ -1,6 +1,7 @@
-//! Struct field budgets and composition checks.
+//! Struct field budgets, container bags and similarity suggestions.
 
 mod rules;
+mod similar;
 mod types;
 
 use std::path::{Path, PathBuf};
@@ -36,6 +37,18 @@ struct Record {
 
     /// Declared fields in source order.
     fields: Vec<FieldInfo>,
+
+    /// Whether the record participates in similar-struct suggestions.
+    similar: bool,
+}
+
+/// Failing findings and non-fatal suggestions from one struct scan.
+pub(crate) struct ScanResult {
+    /// Field-budget and container-bag failures.
+    pub(crate) failures: Vec<Failure>,
+
+    /// Similar-struct suggestions for review.
+    pub(crate) warnings: Vec<Failure>,
 }
 
 /// Accumulates struct records across production source files.
@@ -79,9 +92,10 @@ impl Scanner {
         self.walk_items(path, &file.items);
     }
 
-    /// Runs cross-file checks and returns sorted failures.
-    pub(crate) fn finish(self) -> Vec<Failure> {
+    /// Runs cross-file checks and returns failures and similarity suggestions.
+    pub(crate) fn findings(self) -> ScanResult {
         let mut failures = Vec::new();
+        let mut warnings = Vec::new();
 
         if self.check_struct_size {
             rules::push_failures(
@@ -92,11 +106,16 @@ impl Scanner {
             );
         }
 
+        similar::push_warnings(&self.records, &mut warnings);
+
         failures.sort_unstable_by_key(|failure| {
             (failure.line, failure.message.clone(), failure.path.clone())
         });
+        warnings.sort_unstable_by_key(|warning| {
+            (warning.line, warning.message.clone(), warning.path.clone())
+        });
 
-        failures
+        ScanResult { failures, warnings }
     }
 
     /// Walks module items, skipping test-only entries.
@@ -131,11 +150,14 @@ impl Scanner {
             return;
         }
 
+        let similar = matches!(decl.fields, syn::Fields::Named(_));
+
         self.records.push(Record {
             path: path.to_path_buf(),
             line: decl.ident.span().start().line,
             owner: name,
             fields: fields_info(&decl.fields),
+            similar,
         });
     }
 
@@ -155,6 +177,7 @@ impl Scanner {
                 line: variant.ident.span().start().line,
                 owner,
                 fields: fields_info(&variant.fields),
+                similar: false,
             });
         }
     }
@@ -164,9 +187,8 @@ impl Scanner {
 fn fields_info(fields: &syn::Fields) -> Vec<FieldInfo> {
     fields
         .iter()
-        .map(|field| FieldInfo {
-            container: types::container_family(&field.ty),
-        })
+        .enumerate()
+        .map(|(index, field)| FieldInfo::from_field(field, index))
         .collect()
 }
 

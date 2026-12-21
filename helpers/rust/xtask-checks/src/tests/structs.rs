@@ -3,8 +3,8 @@ use std::path::Path;
 use crate::Config;
 use crate::structs::Scanner;
 
-/// Scans synthetic files with the supplied config and renders failures.
-fn scan_with(inputs: &[(&str, &str)], config: &Config) -> Vec<String> {
+/// Scans synthetic files and returns struct failures and warnings.
+fn scan_findings(inputs: &[(&str, &str)], config: &Config) -> crate::structs::ScanResult {
     let mut checker = Scanner::new(config);
 
     inputs.iter().for_each(|(file_path, contents)| {
@@ -13,7 +13,25 @@ fn scan_with(inputs: &[(&str, &str)], config: &Config) -> Vec<String> {
         checker.file(Path::new(file_path), contents, &syntax);
     });
 
-    checker.finish().into_iter().map(render).collect()
+    checker.findings()
+}
+
+/// Scans synthetic files with the supplied config and renders failures.
+fn scan_with(inputs: &[(&str, &str)], config: &Config) -> Vec<String> {
+    scan_findings(inputs, config)
+        .failures
+        .into_iter()
+        .map(render)
+        .collect()
+}
+
+/// Scans synthetic files and renders non-fatal warnings.
+fn scan_warnings_with(inputs: &[(&str, &str)], config: &Config) -> Vec<String> {
+    scan_findings(inputs, config)
+        .warnings
+        .into_iter()
+        .map(render)
+        .collect()
 }
 
 /// Scans synthetic files with default config.
@@ -125,4 +143,37 @@ fn struct_check_config_defaults_and_toggles_apply() {
     let failures = scan_with(&[("src/big.rs", BIG_STRUCT)], &disabled);
 
     assert!(failures.is_empty(), "{failures:?}");
+}
+
+#[test]
+fn similar_structs_emit_warning_suggestions() {
+    let files = [
+        (
+            "src/zeta.rs",
+            "pub struct Alpha { pub alpha: u8, pub beta: u16, pub gamma: u32, pub delta: String }",
+        ),
+        (
+            "src/alpha.rs",
+            "/// docs\nstruct Beta { delta: String, gamma: u32, beta: u16, alpha: u8 }",
+        ),
+    ];
+    let warnings = scan_warnings_with(&files, &Config::default());
+
+    assert_eq!(warnings.len(), 1, "{warnings:?}");
+    assert!(has(&warnings, "Beta shares 4/4 fields (100%) with Alpha"));
+    assert!(has(&warnings, "consider extracting a shared record"));
+    assert!(scan(&files).is_empty());
+}
+
+#[test]
+fn similar_struct_below_thresholds_stays_quiet() {
+    let files = [
+        (
+            "src/a.rs",
+            "pub struct Alpha { pub one: u8, pub two: u8, pub three: u8 }",
+        ),
+        ("src/b.rs", "pub struct Beta { pub one: u8, pub two: u8 }"),
+    ];
+
+    assert!(scan_warnings_with(&files, &Config::default()).is_empty());
 }

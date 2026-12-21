@@ -101,9 +101,14 @@ impl Config {
         }
 
         let structs = std::mem::take(&mut check.scanners.structs);
+        let struct_findings = structs.findings();
 
-        for failure in structs.finish() {
+        for failure in struct_findings.failures {
             check.fail(&failure.path, failure.line, failure.message);
+        }
+
+        for warning in struct_findings.warnings {
+            check.warn(&warning.path, warning.line, warning.message);
         }
 
         CheckReport {
