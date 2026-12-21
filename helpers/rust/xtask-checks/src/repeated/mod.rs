@@ -125,6 +125,7 @@ impl Scanner {
     }
 }
 
+// xtask: exempt mixed-fields (private-state): AST collector keeps shared scanner beside its current source path
 /// Walks one production AST and records constructor and struct-literal values.
 struct Collector<'a> {
     /// Source path attached to every event collected from this file.

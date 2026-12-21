@@ -6,6 +6,7 @@ use crate::trace::{TraceGuards, TraceOptions};
 
 use super::{ConfigAudit, ConfigError, LoadOptions, LoadSettings};
 
+// xtask: exempt mixed-fields (config-record): load result keeps settings beside the audit trail for callers
 /// Settings values paired with the assignment audit trail from one load.
 pub struct SettingsLoad<S> {
     /// Resolved settings values.
@@ -15,6 +16,7 @@ pub struct SettingsLoad<S> {
     pub audit: ConfigAudit,
 }
 
+// xtask: exempt mixed-fields (config-record): loaded result keeps guards and audit beside resolved settings
 /// Settings returned by the configuration builder with their audit trail and guards.
 pub struct Loaded<S> {
     /// Resolved settings values.

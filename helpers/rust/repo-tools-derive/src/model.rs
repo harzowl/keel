@@ -36,6 +36,7 @@ pub(crate) struct Schema {
     pub(crate) fields: Vec<Field>,
 }
 
+// xtask: exempt mixed-fields (config-record): parsed field model keeps its kind beside identity metadata for codegen
 /// A section or leaf parsed from one field in the settings struct.
 pub(crate) struct Field {
     /// Field name, also the TOML key, `--set` segment and env-suffix root.

@@ -37,5 +37,3 @@ for hook in .repo-kit/checks.d/*.sh; do
         sh "$hook" "$@"
     fi
 done
-
-"$path/helpers/shell/agent-reminder.sh"

@@ -50,6 +50,7 @@ impl StatementSpacing {
                     || previous.trim_start().starts_with("//!")
                     || previous.trim_start().starts_with("#[")
                     || previous.trim_start().starts_with("#![")
+                    || previous.trim_start().starts_with("// xtask: exempt")
                     || opened_here;
 
                 if !same_block {

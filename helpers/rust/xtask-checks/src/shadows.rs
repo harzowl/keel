@@ -212,6 +212,7 @@ impl Parse for MatchesPattern {
     }
 }
 
+// xtask: exempt mixed-fields (private-state): file checker keeps shared scanner beside its current source path
 /// Walks one file and feeds the shared scanner.
 struct FileChecker<'a> {
     /// Current source path.

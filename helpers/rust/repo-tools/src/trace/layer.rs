@@ -39,6 +39,7 @@ pub(super) struct TraceSetup<S> {
     pub(super) guard: TraceGuard,
 }
 
+// xtask: exempt mixed-fields (private-state): layer runtime keeps shared trace selection beside its writer state
 /// Writes one Chrome Trace Event Format report.
 pub(super) struct TraceLayer<S> {
     /// Shared writer; the guard finishes the file after the layer stops.

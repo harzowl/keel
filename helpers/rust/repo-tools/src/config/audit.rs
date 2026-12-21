@@ -75,6 +75,7 @@ impl fmt::Display for AssignmentSource {
     }
 }
 
+// xtask: exempt mixed-fields (config-record): audit assignment record keeps source metadata beside its value
 /// One recorded setting assignment with its dotted key, value and source.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SettingAssignment {
