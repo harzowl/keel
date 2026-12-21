@@ -8,9 +8,12 @@ repository = "https://github.com/harzowl/repo-kit"
 description = "Shared Rust repository checks for repo-kit consumers."
 
 [dependencies]
+clap = { version = "4.5", features = ["derive"] }
 proc-macro2 = { version = "1.0.107", features = ["span-locations"] }
 quote = "1.0.47"
+serde = { version = "1", features = ["derive"] }
 syn = { version = "3.0.10", features = ["full", "visit"] }
+toml = "0.8"
 
 [lints.rust]
 unsafe_code = "deny"

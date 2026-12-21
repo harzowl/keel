@@ -1,9 +1,18 @@
 //! Configuration for one repository check run.
 
-use std::path::PathBuf;
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use serde::Deserialize;
 
 /// Settings controlling a repository check run.
-#[derive(Debug, Clone)]
+///
+/// Every field defaults to strict checking. Load a repository configuration
+/// from an `xtask.toml` file with [`Config::load`] or parse inline TOML with
+/// [`Config::from_toml`]; omitted keys keep their default value and unknown
+/// keys are rejected.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(default, deny_unknown_fields)]
 pub struct Config {
     /// Source roots inspected for `.rs` files, relative to the current directory.
     pub roots: Vec<PathBuf>,
@@ -55,6 +64,24 @@ pub struct Config {
 
     /// Repository-relative path prefixes exempt from repeated-value checks.
     pub repeated_value_exempt_prefixes: Vec<PathBuf>,
+}
+
+impl Config {
+    /// Parses configuration overrides from TOML text, keeping defaults for omitted keys.
+    pub fn from_toml(text: &str) -> Result<Self, String> {
+        toml::from_str(text).map_err(|error| format!("invalid check configuration: {error}"))
+    }
+
+    /// Loads configuration overrides from one TOML file, or defaults when the file is absent.
+    pub fn load(path: &Path) -> Result<Self, String> {
+        match fs::read_to_string(path) {
+            Ok(text) => {
+                Self::from_toml(&text).map_err(|error| format!("{}: {error}", path.display()))
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(Self::default()),
+            Err(error) => Err(format!("{}: {error}", path.display())),
+        }
+    }
 }
 
 impl Default for Config {

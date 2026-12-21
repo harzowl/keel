@@ -1,0 +1,2 @@
+# Shared repo-kit check configuration. Omitted keys keep strict defaults.
+roots = ["src", "apps", "crates", "xtask"]
