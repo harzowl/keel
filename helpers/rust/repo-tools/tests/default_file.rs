@@ -76,27 +76,90 @@ fn missing_default_file_is_created_and_round_trips() {
 
 #[test]
 #[serial_test::serial]
-fn existing_default_file_is_not_modified() {
+fn existing_default_file_keeps_existing_values_and_fills_missing() {
     let home = tempfile::tempdir().expect("home");
     let path = home.path().join(APP).join(FILE);
+    let existing = "# Existing comment.\n[paths]\ndata_dir = \"/existing\"\n";
 
     std::fs::create_dir_all(path.parent().expect("parent")).expect("config dir");
-    std::fs::write(&path, "[paths]\ndata_dir = \"/existing\"\n").expect("write config");
+    std::fs::write(&path, existing).expect("write config");
 
     temp_env::with_var("XDG_CONFIG_HOME", Some(home.path()), || {
-        let settings = load().expect("load existing");
+        let settings =
+            Settings::try_load_from(["app", "--data-dir", "/cli", "--set", "paths.token=written"])
+                .expect("load existing");
 
-        assert_eq!(settings.paths.data_dir, "/existing");
-        assert_eq!(
-            std::fs::read_to_string(&path).expect("content"),
-            "[paths]\ndata_dir = \"/existing\"\n"
-        );
+        assert_eq!(settings.paths.data_dir, "/cli");
+
+        let text = std::fs::read_to_string(&path).expect("content");
+
+        assert!(text.starts_with(existing), "{text}");
+        assert!(text.contains("data_dir = \"/existing\""), "{text}");
+        assert!(text.contains("token = \"written\""), "{text}");
+        assert!(text.contains("[diagnostics]"), "{text}");
+        assert!(text.contains("level = 1"), "{text}");
+
+        let reloaded = load().expect("reload filled config");
+
+        assert_eq!(reloaded.paths.data_dir, "/existing");
+        assert_eq!(reloaded.paths.token, "written");
+        assert_eq!(reloaded.diagnostics.level, 1);
     });
 }
 
 #[test]
 #[serial_test::serial]
-fn opt_out_does_not_create_default_file() {
+fn missing_default_file_uses_current_resolved_settings() {
+    let home = tempfile::tempdir().expect("home");
+
+    temp_env::with_var("XDG_CONFIG_HOME", Some(home.path()), || {
+        let path = default_config_path(APP, FILE);
+        let settings =
+            Settings::try_load_from(["app", "--data-dir", "/cli"]).expect("load first run");
+        let text = std::fs::read_to_string(&path).expect("default file");
+
+        assert_eq!(settings.paths.data_dir, "/cli");
+        assert!(text.contains("data_dir = \"/cli\""), "{text}");
+        assert!(text.contains("token = \"top-secret\""), "{text}");
+        assert_eq!(load().expect("reload"), settings);
+    });
+}
+
+#[test]
+#[serial_test::serial]
+fn existing_complete_default_file_stays_byte_identical() {
+    let home = tempfile::tempdir().expect("home");
+
+    temp_env::with_var("XDG_CONFIG_HOME", Some(home.path()), || {
+        let path = default_config_path(APP, FILE);
+        let first = load().expect("create default");
+        let text = std::fs::read_to_string(&path).expect("default file");
+        let second = load().expect("reload default");
+
+        assert_eq!(second, first);
+        assert_eq!(std::fs::read_to_string(&path).expect("unchanged"), text);
+    });
+}
+
+#[test]
+fn explicit_config_file_is_not_filled() {
+    let directory = tempfile::tempdir().expect("config dir");
+    let path = directory.path().join("explicit.toml");
+    let existing = "[paths]\ndata_dir = \"/explicit\"\n";
+
+    std::fs::write(&path, existing).expect("write config");
+
+    let settings =
+        Settings::try_load_from(["app", "--config", path.to_str().expect("config path")])
+            .expect("load explicit config");
+
+    assert_eq!(settings.paths.data_dir, "/explicit");
+    assert_eq!(std::fs::read_to_string(&path).expect("unchanged"), existing);
+}
+
+#[test]
+#[serial_test::serial]
+fn opt_out_does_not_create_or_fill_default_file() {
     let home = tempfile::tempdir().expect("home");
 
     temp_env::with_var("XDG_CONFIG_HOME", Some(home.path()), || {
@@ -109,5 +172,18 @@ fn opt_out_does_not_create_default_file() {
 
         assert!(!path.exists());
         assert_eq!(loaded.values.settings, Settings::default());
+
+        let existing = "[paths]\ndata_dir = \"/existing\"\n";
+
+        std::fs::create_dir_all(path.parent().expect("parent")).expect("config dir");
+        std::fs::write(&path, existing).expect("write config");
+
+        Settings::builder()
+            .args(["app"])
+            .write_default_config(false)
+            .load()
+            .expect("load existing without writing");
+
+        assert_eq!(std::fs::read_to_string(&path).expect("unchanged"), existing);
     });
 }

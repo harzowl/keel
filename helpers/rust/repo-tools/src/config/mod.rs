@@ -79,6 +79,16 @@ pub enum ConfigError {
         source: toml::de::Error,
     },
 
+    /// Failure parsing an existing config document for missing-setting updates.
+    #[error("cannot update {path}: {source}")]
+    Update {
+        /// Path shown in the error so callers can report the file that failed.
+        path: PathBuf,
+
+        /// Parser error from the format-preserving TOML editor.
+        source: Box<toml_edit::TomlError>,
+    },
+
     /// `--set` appeared without a value.
     #[error("--set needs KEY=VALUE")]
     SetMissingValue,
@@ -327,7 +337,7 @@ const fn str_eq(left: &str, right: &str) -> bool {
 /// Options controlling one generated settings load.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct LoadOptions {
-    /// Whether a missing default file is created from compiled defaults.
+    /// Whether missing settings are written to the default config file.
     pub write_default_config: bool,
 }
 
@@ -348,24 +358,25 @@ pub trait LoadSettings: Sized {
     ) -> Result<SettingsLoad<Self>, ConfigError>;
 }
 
-/// Reads a config file, creating the default file when missing and enabled.
-pub fn read_config_with_default<T: DefaultDocument + Default>(
+/// Creates or fills the default config file from current resolved settings.
+///
+/// Existing keys, values, comments and ordering stay untouched; missing schema
+/// settings are written from `current`. The audit records only when the file
+/// was created or changed.
+pub fn write_missing_config<T: DefaultDocument>(
     path: &Path,
-    explicit: bool,
-    options: &LoadOptions,
+    existing: Option<&str>,
     sections: &[SectionMeta],
+    current: &T,
     audit: &mut ConfigAudit,
-) -> Result<Option<String>, ConfigError> {
-    let text = read_config(path, explicit)?;
+) -> Result<(), ConfigError> {
+    let defaults = default_document(current);
 
-    if text.is_none() && options.write_default_config {
-        let defaults = default_document(&T::default());
-        let written = DefaultConfigWrite::write(path, sections, &defaults)?;
-
+    if let Some(written) = DefaultConfigWrite::write_missing(path, existing, sections, &defaults)? {
         audit.record_default_file(&written.path, written.created);
     }
 
-    Ok(text)
+    Ok(())
 }
 
 /// Reads a config file.

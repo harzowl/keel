@@ -185,20 +185,12 @@ fn load_trait_body(
             .map_err(|source| ::repo_tools::config::ConfigError::Cli { source })?;
         let config = matches.get_one::<std::path::PathBuf>("config").cloned();
         let explicit = config.is_some();
-        let config_path = config.unwrap_or_else(|| {
-            ::repo_tools::config::default_config_path(#app, #file)
-        });
+        let config_path = config.unwrap_or_else(|| ::repo_tools::config::default_config_path(#app, #file));
         let mut audit = ::repo_tools::config::ConfigAudit::new();
-        let text = ::repo_tools::config::read_config_with_default::<Self>(
-            &config_path,
-            explicit,
-            options,
-            Self::SECTIONS,
-            &mut audit,
-        )?;
-        let file = match text {
+        let text = ::repo_tools::config::read_config(&config_path, explicit)?;
+        let file = match text.as_deref() {
             Some(text) => Some(::repo_tools::config::parse_config::<#file_name>(
-                &text,
+                text,
                 &config_path,
                 &targets,
             )?),
@@ -212,6 +204,11 @@ fn load_trait_body(
             #env_prefix,
             &mut audit,
         )?;
+        if !explicit && options.write_default_config {
+            ::repo_tools::config::write_missing_config::<Self>(
+                &config_path, text.as_deref(), Self::SECTIONS, &settings, &mut audit,
+            )?;
+        }
         Ok(::repo_tools::config::SettingsLoad {
             values: ::repo_tools::config::SettingsValues { settings },
             audit,
