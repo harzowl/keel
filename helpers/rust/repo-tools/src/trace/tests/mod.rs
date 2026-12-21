@@ -65,7 +65,8 @@ fn trace_layer_records_selected_groups_and_frames_only() {
     let groups = vec![TraceTargetGroup::new("cpu", ["app::cpu"])];
 
     {
-        let (layer, guard) = TraceLayer::new(&path, selection, groups).expect("trace layer");
+        let TraceSetup { layer, guard } =
+            TraceLayer::open(&path, selection, groups).expect("trace layer");
         let subscriber = tracing_subscriber::registry().with(layer);
 
         tracing::subscriber::with_default(subscriber, || {

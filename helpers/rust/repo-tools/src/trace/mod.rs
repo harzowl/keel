@@ -22,7 +22,7 @@ mod layer;
 mod writer;
 
 use daily::{DailyLog, daily_log_path, utc_date};
-use layer::{TraceGuard, TraceLayer};
+use layer::{TraceGuard, TraceLayer, TraceSetup};
 
 pub use daily::utc_date as current_utc_date;
 
@@ -314,7 +314,7 @@ pub fn init(options: &TraceOptions) -> Result<TraceGuards, TraceError> {
         .with_ansi(false);
 
     let trace_file = trace_report_path(options);
-    let (trace_layer, trace_guard) = open_trace_layer(options, trace_file.as_deref())?;
+    let trace = open_trace_layer(options, trace_file.as_deref())?;
 
     install_panic_hook(&options.panic_target);
 
@@ -323,7 +323,7 @@ pub fn init(options: &TraceOptions) -> Result<TraceGuards, TraceError> {
         .with(main_filter)
         .with(console_optional.with_filter(console_filter))
         .with(file_layer)
-        .with(trace_layer);
+        .with(trace.layer);
 
     registry.try_init().ok();
 
@@ -336,7 +336,7 @@ pub fn init(options: &TraceOptions) -> Result<TraceGuards, TraceError> {
 
     Ok(TraceGuards {
         _file: file_guard,
-        _trace: trace_guard,
+        _trace: trace.guard,
         log_path,
         trace_path: trace_file,
     })
@@ -367,25 +367,40 @@ fn trace_report_path(options: &TraceOptions) -> Option<PathBuf> {
     })
 }
 
+/// Optional trace report layer and its flush guard.
+struct TraceLayers<S> {
+    /// Report layer when tracing is enabled.
+    layer: Option<TraceLayer<S>>,
+
+    /// Flush guard paired with the report layer.
+    guard: Option<TraceGuard>,
+}
+
 /// Opens the optional trace report layer and its flush guard.
 fn open_trace_layer<S>(
     options: &TraceOptions,
     trace_file: Option<&Path>,
-) -> Result<(Option<TraceLayer<S>>, Option<TraceGuard>), TraceError> {
+) -> Result<TraceLayers<S>, TraceError> {
     let Some(path) = trace_file else {
-        return Ok((None, None));
+        return Ok(TraceLayers {
+            layer: None,
+            guard: None,
+        });
     };
 
     ensure_trace_parent(path)?;
 
-    let (layer, guard) = TraceLayer::new(
+    let TraceSetup { layer, guard } = TraceLayer::open(
         path,
         options.selection.clone(),
         options.target_groups.clone(),
     )
     .map_err(|source| TraceError::TraceReport { source })?;
 
-    Ok((Some(layer), Some(guard)))
+    Ok(TraceLayers {
+        layer: Some(layer),
+        guard: Some(guard),
+    })
 }
 
 /// Creates the parent directory of a trace report when missing.
