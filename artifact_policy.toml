@@ -1,0 +1,32 @@
+# Tracked-artifact policy for this repository.
+
+[policy]
+# Executables, saves, archives and decompiler or capture dumps are not shared source.
+forbidden_globs = [
+  "*.exe",
+  "*.dll",
+  "*.so",
+  "*.dylib",
+  "*.sav",
+  "*.save",
+  "*.zip",
+  "*.7z",
+  "*.rar",
+  "*.iso",
+  "captures/**",
+  "decompiler-dumps/**",
+]
+forbidden_extensions = [
+  ".exe",
+  ".dll",
+  ".so",
+  ".dylib",
+  ".sav",
+  ".save",
+  ".zip",
+  ".7z",
+  ".rar",
+  ".iso",
+]
+# Every tracked binary must be explicitly reviewed here.
+allowlist = []

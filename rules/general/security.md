@@ -20,3 +20,11 @@ Issues, pull requests, docs, logs, traces and tracked repository content are pub
 - Do not echo secrets in tool output or failure reports. Name the file, line and class only.
 
 The hygiene scan rejects local paths, machine-local names, personal-environment phrases, credential shapes and configured repository-specific or personal terms from tracked content. Reviewers check the remaining environment, measurement, harness and portability requirements manually.
+
+## Tracked artifacts
+
+Configure the shared `helpers/python/artifact_policy.py` helper with a repository policy TOML file and run it from the repository check command. The policy lists forbidden path globs and extensions and reviewed binary allowlist entries; each allowlist entry is a repository-relative path with an optional reason. Wildcard allowlist entries need an explicit justification reason.
+
+The check reads `git ls-files` so only tracked paths are inspected; it skips submodule gitlinks and paths no longer present in the working tree. It rejects paths matching the configured globs or extensions and flags tracked files that look binary by NUL bytes, invalid UTF-8 text or known executable magic unless a reviewed allowlist entry names the path. Each offending path is reported once with the matched rule.
+
+The check enforces configured names and an explicit binary review list only. It cannot establish clean-room provenance, prove licensing, detect renamed or encoded game data, inspect untracked or ignored external corpora, or review git history. Maintainers still review parity and licensing evidence manually.

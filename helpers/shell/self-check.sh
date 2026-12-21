@@ -6,6 +6,7 @@ cd "$root"
 
 helpers/shell/format.sh --check
 python3 helpers/python/hygiene.py --config hygiene.toml
+python3 helpers/python/artifact_policy.py --root . --config artifact_policy.toml
 python3 helpers/python/repo_labels.py validate-config --config .github/labels.toml
 python3 helpers/python/statement_spacing.py --root .
 python3 helpers/python/directory_layout.py --root . --config directory_layout.toml
