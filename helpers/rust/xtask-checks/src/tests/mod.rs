@@ -11,6 +11,7 @@ mod ownership_resolution;
 mod ownership_support;
 mod size;
 mod structs;
+mod workspace;
 
 fn spacing_failures(text: &str) -> Vec<spacing::SpacingFailure> {
     let mut spacing = spacing::StatementSpacing::new();
@@ -378,6 +379,10 @@ fn config_defaults_stay_strict_without_overrides() {
     assert!(config.check_matches_guards);
     assert!(config.check_layout_tables);
     assert!(config.check_function_ownership);
+    assert!(config.workspace.check);
+    assert!(config.workspace.dependencies.check_dev_dependencies);
+    assert!(config.workspace.facade.check_reexports);
+    assert!(config.workspace.facade.require_reexports);
     assert_eq!(config.roots, defaults.roots);
     assert_eq!(config.max_file_lines, defaults.max_file_lines);
 }
