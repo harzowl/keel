@@ -18,6 +18,15 @@ enum LeafAccess {
     Number,
 }
 
+/// Getter and setter arm tokens for one supported leaf field.
+struct LeafArms {
+    /// Getter match arm tokens.
+    get: TokenStream,
+
+    /// Setter match arm tokens.
+    set: TokenStream,
+}
+
 /// Builds generated `Default` from the declared config defaults.
 pub(super) fn default_impl(schema: &Schema) -> TokenStream {
     let name = &schema.name;
@@ -190,9 +199,9 @@ fn section_accessors(schema: &Schema) -> TokenStream {
     let mut set_arms = Vec::new();
 
     for field in &schema.fields {
-        if let Some((get, set)) = leaf_arms(field, schema) {
-            get_arms.push(get);
-            set_arms.push(set);
+        if let Some(arms) = leaf_arms(field, schema) {
+            get_arms.push(arms.get);
+            set_arms.push(arms.set);
         }
     }
 
@@ -229,7 +238,7 @@ fn section_accessors(schema: &Schema) -> TokenStream {
 }
 
 /// Builds paired getter and setter arms for one supported leaf field.
-fn leaf_arms(field: &Field, schema: &Schema) -> Option<(TokenStream, TokenStream)> {
+fn leaf_arms(field: &Field, schema: &Schema) -> Option<LeafArms> {
     let FieldKind::Leaf {
         inner, value_enum, ..
     } = &field.kind
@@ -302,7 +311,7 @@ fn leaf_reset_arm(field: &Field, schema: &Schema) -> Option<TokenStream> {
 }
 
 /// Builds getter and setter arms for a boolean leaf.
-fn bool_arms(key: &LitStr, ident: &Ident, conflicts: &[Ident]) -> (TokenStream, TokenStream) {
+fn bool_arms(key: &LitStr, ident: &Ident, conflicts: &[Ident]) -> LeafArms {
     let variant = Ident::new("Bool", ident.span());
     let get = value_get(key, &variant, quote!(self.#ident));
     let disable = conflicts.iter().map(|other| quote!(self.#other = false;));
@@ -317,25 +326,25 @@ fn bool_arms(key: &LitStr, ident: &Ident, conflicts: &[Ident]) -> (TokenStream, 
         },
     );
 
-    (get, set)
+    LeafArms { get, set }
 }
 
 /// Builds getter and setter arms for a value-enum leaf.
-fn text_arms(key: &LitStr, ident: &Ident, ty: &syn::Type) -> (TokenStream, TokenStream) {
+fn text_arms(key: &LitStr, ident: &Ident, ty: &syn::Type) -> LeafArms {
     let variant = Ident::new("Text", ident.span());
     let get = value_get(key, &variant, quote!(self.#ident.to_string()));
     let set = value_set(key, &variant, text_set_body(ident, ty));
 
-    (get, set)
+    LeafArms { get, set }
 }
 
 /// Builds getter and setter arms for a numeric slider field.
-fn number_arms(key: &LitStr, ident: &Ident, ty: &syn::Type) -> (TokenStream, TokenStream) {
+fn number_arms(key: &LitStr, ident: &Ident, ty: &syn::Type) -> LeafArms {
     let variant = Ident::new("Number", ident.span());
     let get = value_get(key, &variant, quote!(self.#ident as f32));
     let set = value_set(key, &variant, quote!(self.#ident = value as #ty;));
 
-    (get, set)
+    LeafArms { get, set }
 }
 
 /// Builds one getter arm over an `UiValue` variant.

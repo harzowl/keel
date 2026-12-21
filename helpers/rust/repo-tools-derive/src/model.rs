@@ -3,6 +3,7 @@
 mod attrs;
 mod conflict;
 mod default;
+mod option;
 mod ui;
 
 pub(crate) use attrs::docs_for;
@@ -10,9 +11,8 @@ use attrs::{FieldConfig, parse_field_attr, parse_root_attr};
 use conflict::normalize_conflicts;
 use default::infer_default_text;
 pub(crate) use default::kebab_value;
-use syn::{
-    Data, DeriveInput, Expr, Field as SynField, Fields, GenericArgument, Ident, PathArguments, Type,
-};
+use option::{OptionShape, option_inner};
+use syn::{Data, DeriveInput, Expr, Field as SynField, Fields, Ident, PathArguments, Type};
 pub(crate) use ui::{
     UiAttr, UiFormat, UiKind, UiRange, is_bool_type, is_numeric_type, validate_ui_type,
 };
@@ -338,7 +338,7 @@ fn field_kind(ty: &Type, ident: &Ident, config: &FieldConfig) -> syn::Result<Fie
         });
     }
 
-    let (optional, inner) = option_inner(ty);
+    let OptionShape { optional, inner } = option_inner(ty);
     let default_text = config
         .default_text
         .clone()
@@ -451,32 +451,4 @@ fn type_ident(ty: &Type, ident: &Ident) -> syn::Result<Ident> {
     }
 
     Ok(segment.ident.clone())
-}
-
-/// Splits `Option<T>` into `(true, T)`.
-fn option_inner(ty: &Type) -> (bool, Type) {
-    let Type::Path(path) = ty else {
-        return (false, ty.clone());
-    };
-    let Some(segment) = path.path.segments.last() else {
-        return (false, ty.clone());
-    };
-
-    if segment.ident != "Option" {
-        return (false, ty.clone());
-    }
-
-    let PathArguments::AngleBracketed(arguments) = &segment.arguments else {
-        return (false, ty.clone());
-    };
-    let mut types = arguments.args.iter().filter_map(|argument| match argument {
-        GenericArgument::Type(ty) => Some(ty.clone()),
-        _ => None,
-    });
-
-    let Some(inner) = types.next() else {
-        return (false, ty.clone());
-    };
-
-    (true, inner)
 }

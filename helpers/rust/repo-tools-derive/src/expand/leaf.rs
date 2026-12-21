@@ -269,29 +269,54 @@ fn set_arg(leaf: &Leaf) -> TokenStream {
     }
 }
 
+/// Binding tokens and source expression for one resolved setting source.
+struct SourceTokens {
+    /// Token sequence that reads the parsed source value.
+    binding: TokenStream,
+
+    /// Expression referring to the bound value.
+    source: TokenStream,
+}
+
+/// Binding, optional conflict guard and source for a dedicated option field.
+struct CliSource {
+    /// Token sequence that reads the parsed option value.
+    binding: TokenStream,
+
+    /// Conflict check emitted when both `--set` and the option are supplied.
+    conflict: Option<TokenStream>,
+
+    /// Expression referring to the bound option value.
+    source: TokenStream,
+}
+
 /// Builds the `--set` binding.
-fn set_source(leaf: &Leaf) -> (TokenStream, TokenStream) {
+fn set_source(leaf: &Leaf) -> SourceTokens {
     let key = &leaf.key;
     let inner = &leaf.inner;
 
-    (
-        quote! {
+    SourceTokens {
+        binding: quote! {
             let set_id = format!("set.{path}{}", #key);
             let set = matches.get_one::<#inner>(&set_id).cloned();
         },
-        quote!(set),
-    )
+        source: quote!(set),
+    }
 }
 
 /// Builds the dedicated-option binding and its conflict check.
-fn cli_source(leaf: &Leaf) -> (TokenStream, Option<TokenStream>, TokenStream) {
+fn cli_source(leaf: &Leaf) -> CliSource {
     let inner = &leaf.inner;
     let binding = quote! {
         let cli = matches.get_one::<#inner>(&id).cloned();
     };
 
     if !leaf.config {
-        return (binding, None, quote!(cli));
+        return CliSource {
+            binding,
+            conflict: None,
+            source: quote!(cli),
+        };
     }
 
     let long = leaf
@@ -310,35 +335,39 @@ fn cli_source(leaf: &Leaf) -> (TokenStream, Option<TokenStream>, TokenStream) {
         }
     };
 
-    (binding, Some(conflict), quote!(cli))
+    CliSource {
+        binding,
+        conflict: Some(conflict),
+        source: quote!(cli),
+    }
 }
 
 /// Builds the environment-only binding.
-fn env_source(leaf: &Leaf) -> (TokenStream, TokenStream) {
+fn env_source(leaf: &Leaf) -> SourceTokens {
     let key = &leaf.key;
     let inner = &leaf.inner;
 
-    (
-        quote! {
+    SourceTokens {
+        binding: quote! {
             let env_id = format!("env.{path}{}", #key);
             let env_value = matches.get_one::<#inner>(&env_id).cloned();
         },
-        quote!(env_value),
-    )
+        source: quote!(env_value),
+    }
 }
 
 /// Builds the TOML fallback.
-fn file_source(leaf: &Leaf) -> (TokenStream, TokenStream) {
+fn file_source(leaf: &Leaf) -> SourceTokens {
     let ident = &leaf.ident;
 
-    (
-        quote! {
+    SourceTokens {
+        binding: quote! {
             let file_value = file
                 .as_ref()
                 .and_then(|file| file.#ident.clone());
         },
-        quote!(file_value),
-    )
+        source: quote!(file_value),
+    }
 }
 
 /// Applies the optional/required/default rules to a source expression.
