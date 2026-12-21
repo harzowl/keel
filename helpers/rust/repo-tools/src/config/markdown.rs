@@ -171,6 +171,10 @@ fn heading(field: &FieldMeta, path: &str) -> String {
     field.binding.long.map_or_else(
         || format!("`{path}`"),
         |long| {
+            if field.behavior.switch {
+                return format!("`--{long}`");
+            }
+
             let value = field.binding.key.to_uppercase().replace('-', "_");
 
             if field.behavior.implicit {
