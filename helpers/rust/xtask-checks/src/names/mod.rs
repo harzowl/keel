@@ -6,7 +6,7 @@ use crate::api::{Violation, item_attributes};
 use crate::tokens::has_test_attribute;
 
 /// Placeholder words that are not names by themselves.
-const PLACEHOLDERS: [&str; 27] = [
+const PLACEHOLDERS: [&str; 20] = [
     "data",
     "value",
     "item",
@@ -27,13 +27,6 @@ const PLACEHOLDERS: [&str; 27] = [
     "manager",
     "handler",
     "processor",
-    "primary",
-    "secondary",
-    "first",
-    "second",
-    "third",
-    "last",
-    "final",
 ];
 
 /// Scans one parsed file for placeholder names and numeric suffixes.
@@ -212,7 +205,7 @@ impl Scanner {
         self.violations.push(Violation {
             line: ident.span().start().line,
             message: format!(
-                "{name} uses a numeric suffix; name its domain role or use a qualified semantic ordinal (discouraged)"
+                "{name} uses a numeric suffix; name its domain role or use a semantic ordinal such as `first_row`"
             ),
         });
 
