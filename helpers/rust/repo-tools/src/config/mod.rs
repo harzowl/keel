@@ -358,19 +358,19 @@ pub trait LoadSettings: Sized {
     ) -> Result<SettingsLoad<Self>, ConfigError>;
 }
 
-/// Creates or fills the default config file from current resolved settings.
+/// Creates or fills the default config file from compiled defaults.
 ///
-/// Existing keys, values, comments and ordering stay untouched; missing schema
-/// settings are written from `current`. The audit records only when the file
-/// was created or changed.
-pub fn write_missing_config<T: DefaultDocument>(
+/// Runtime CLI, environment and `--set` overrides are never written. Existing
+/// keys, values, comments and ordering stay untouched; missing schema settings
+/// are written from compiled defaults. The audit records only when the file was
+/// created or changed.
+pub fn write_missing_config<T: DefaultDocument + Default>(
     path: &Path,
     existing: Option<&str>,
     sections: &[SectionMeta],
-    current: &T,
     audit: &mut ConfigAudit,
 ) -> Result<(), ConfigError> {
-    let defaults = default_document(current);
+    let defaults = default_document(&T::default());
 
     if let Some(written) = DefaultConfigWrite::write_missing(path, existing, sections, &defaults)? {
         audit.record_default_file(&written.path, written.created);

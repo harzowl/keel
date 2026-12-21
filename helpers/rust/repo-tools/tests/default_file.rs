@@ -76,7 +76,7 @@ fn missing_default_file_is_created_and_round_trips() {
 
 #[test]
 #[serial_test::serial]
-fn existing_default_file_keeps_existing_values_and_fills_missing() {
+fn existing_default_file_keeps_values_and_fills_missing_from_defaults() {
     let home = tempfile::tempdir().expect("home");
     let path = home.path().join(APP).join(FILE);
     let existing = "# Existing comment.\n[paths]\ndata_dir = \"/existing\"\n";
@@ -95,21 +95,22 @@ fn existing_default_file_keeps_existing_values_and_fills_missing() {
 
         assert!(text.starts_with(existing), "{text}");
         assert!(text.contains("data_dir = \"/existing\""), "{text}");
-        assert!(text.contains("token = \"written\""), "{text}");
+        assert!(text.contains("token = \"top-secret\""), "{text}");
+        assert!(!text.contains("written"), "{text}");
         assert!(text.contains("[diagnostics]"), "{text}");
         assert!(text.contains("level = 1"), "{text}");
 
         let reloaded = load().expect("reload filled config");
 
         assert_eq!(reloaded.paths.data_dir, "/existing");
-        assert_eq!(reloaded.paths.token, "written");
+        assert_eq!(reloaded.paths.token, "top-secret");
         assert_eq!(reloaded.diagnostics.level, 1);
     });
 }
 
 #[test]
 #[serial_test::serial]
-fn missing_default_file_uses_current_resolved_settings() {
+fn missing_default_file_uses_defaults_despite_runtime_overrides() {
     let home = tempfile::tempdir().expect("home");
 
     temp_env::with_var("XDG_CONFIG_HOME", Some(home.path()), || {
@@ -119,9 +120,10 @@ fn missing_default_file_uses_current_resolved_settings() {
         let text = std::fs::read_to_string(&path).expect("default file");
 
         assert_eq!(settings.paths.data_dir, "/cli");
-        assert!(text.contains("data_dir = \"/cli\""), "{text}");
+        assert!(text.contains("data_dir = \"/default\""), "{text}");
+        assert!(!text.contains("/cli"), "{text}");
         assert!(text.contains("token = \"top-secret\""), "{text}");
-        assert_eq!(load().expect("reload"), settings);
+        assert_eq!(load().expect("reload").paths.data_dir, "/default");
     });
 }
 
