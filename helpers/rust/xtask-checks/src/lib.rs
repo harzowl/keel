@@ -21,4 +21,5 @@ pub mod xtask;
 #[cfg(test)]
 mod tests;
 
+pub use check::CheckReport;
 pub use config::Config;

@@ -17,7 +17,7 @@ pub struct Config {
     /// Source roots inspected for `.rs` files, relative to the current directory.
     pub roots: Vec<PathBuf>,
 
-    /// Maximum non-blank lines in one source file.
+    /// Non-blank line count above which a source file emits a warning recommending a split.
     pub max_file_lines: usize,
 
     /// Functions longer than this many lines fail, counting signature and braces.
@@ -113,7 +113,7 @@ impl Default for Config {
         Self {
             roots: vec![PathBuf::from("src")],
             max_file_lines: 400,
-            max_function_lines: 60,
+            max_function_lines: 50,
             max_nesting: 4,
             duplicate_run: 40,
             min_identifiers: 8,
