@@ -13,7 +13,7 @@ use crate::tokens::has_test_attribute;
 mod event;
 mod value;
 
-use event::{Event, EventKind, Failure, FieldValue, distinct_files};
+use event::{Event, EventKind, EventSite, Failure, FieldValue, distinct_files};
 use value::{constant_value, is_ignored_type, is_test_path, normalized_path};
 
 /// Accumulates repeated-value events across production files.
@@ -63,7 +63,7 @@ impl Scanner {
 
         let mut collector = Collector {
             path,
-            scanner: self,
+            events: &mut self.events,
         };
         collector.visit_file(file);
     }
@@ -86,7 +86,7 @@ impl Scanner {
             };
 
             if first.is_full() && self.meets_threshold(group) {
-                suppressed_targets.insert(first.target.clone());
+                suppressed_targets.insert(first.site.target.clone());
                 failures.push(first.failure(group));
             }
         }
@@ -97,7 +97,7 @@ impl Scanner {
             };
 
             if first.is_full()
-                || suppressed_targets.contains(&first.target)
+                || suppressed_targets.contains(&first.site.target)
                 || !self.meets_threshold(group)
             {
                 continue;
@@ -130,11 +130,23 @@ struct Collector<'a> {
     /// Source path attached to every event collected from this file.
     path: &'a Path,
 
-    /// Shared scanner receiving the collected events.
-    scanner: &'a mut Scanner,
+    /// Shared event sink receiving the collected occurrences.
+    events: &'a mut Vec<Event>,
 }
 
 impl Collector<'_> {
+    /// Stores one event located at the collector's current source file and line.
+    fn push_event(&mut self, target: &str, line: usize, kind: EventKind) {
+        self.events.push(Event {
+            site: EventSite {
+                target: target.to_owned(),
+                path: self.path.to_path_buf(),
+                line,
+            },
+            kind,
+        });
+    }
+
     /// Records constant arguments and positional values from `Type::new(...)`.
     fn scan_call(&mut self, call: &ExprCall) {
         let syn::Expr::Path(function) = call.func.as_ref() else {
@@ -179,24 +191,14 @@ impl Collector<'_> {
                 .iter()
                 .filter_map(|value| value.clone())
                 .collect::<Vec<_>>();
-            self.scanner.events.push(Event {
-                target: target.clone(),
-                kind: EventKind::Tuple { args },
-                path: self.path.to_path_buf(),
-                line,
-            });
+            self.push_event(&target, line, EventKind::Tuple { args });
         }
 
         for (index, value) in values.into_iter().enumerate() {
             let Some(value) = value else {
                 continue;
             };
-            self.scanner.events.push(Event {
-                target: target.clone(),
-                kind: EventKind::Argument { index, value },
-                path: self.path.to_path_buf(),
-                line,
-            });
+            self.push_event(&target, line, EventKind::Argument { index, value });
         }
     }
 
@@ -244,25 +246,23 @@ impl Collector<'_> {
                 .then(left.value.cmp(&right.value))
         });
 
-        self.scanner.events.push(Event {
-            target: target.clone(),
-            kind: EventKind::Fields {
+        self.push_event(
+            &target,
+            line,
+            EventKind::Fields {
                 fields: fields.clone(),
             },
-            path: self.path.to_path_buf(),
-            line,
-        });
+        );
 
         for entry in fields {
-            self.scanner.events.push(Event {
-                target: target.clone(),
-                kind: EventKind::Field {
+            self.push_event(
+                &target,
+                line,
+                EventKind::Field {
                     field: entry.field,
                     value: entry.value,
                 },
-                path: self.path.to_path_buf(),
-                line,
-            });
+            );
         }
     }
 }

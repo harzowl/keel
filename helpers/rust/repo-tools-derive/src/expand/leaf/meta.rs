@@ -12,6 +12,7 @@ impl Leaf {
     /// Returns the short help text: the first paragraph plus required/default facts.
     pub(super) fn help_text(&self) -> String {
         let mut text = self
+            .core
             .docs
             .split("\n\n")
             .next()
@@ -19,11 +20,11 @@ impl Leaf {
             .trim()
             .to_string();
 
-        if self.required {
+        if self.flags.required {
             text.push_str("\n\nRequired.");
         }
 
-        if let Some(default) = &self.default_text {
+        if let Some(default) = &self.fallback.default_text {
             text.push_str(&format!("\n\nDefault: {default}."));
         }
 
@@ -32,50 +33,60 @@ impl Leaf {
 
     /// Builds the `FieldMeta` entry that the reference and uniqueness check read.
     pub(super) fn meta(&self) -> TokenStream {
-        let key = &self.key;
-        let docs = LitStr::new(&self.docs, self.ident.span());
-        let long = option_lit(self.long.as_deref(), self.ident.span());
-        let env = option_lit(self.env.as_deref(), self.ident.span());
-        let legacy_field = option_lit(self.legacy_field.as_deref(), self.ident.span());
+        let span = self.core.ident.span();
+        let key = &self.core.key;
+        let docs = LitStr::new(&self.core.docs, span);
+        let long = option_lit(self.cli.long.as_deref(), span);
+        let env = option_lit(self.cli.env.as_deref(), span);
+        let legacy_field = option_lit(self.cli.legacy_field.as_deref(), span);
         let conflicts = self
+            .flags
             .conflicts
             .iter()
-            .map(|name| LitStr::new(name, self.ident.span()))
+            .map(|name| LitStr::new(name, span))
             .collect::<Vec<_>>();
-        let default = option_lit(self.default_text.as_deref(), self.ident.span());
-        let short = short_value(self.short);
-        let required = self.required;
-        let config = self.config;
-        let implicit = self.implicit.is_some();
-        let values = if self.value_enum {
-            let inner = &self.inner;
+        let default = option_lit(self.fallback.default_text.as_deref(), span);
+        let short = short_value(self.cli.short);
+        let required = self.flags.required;
+        let config = self.flags.config;
+        let implicit = self.fallback.implicit.is_some();
+        let values = if self.flags.value_enum {
+            let inner = &self.core.inner;
 
             quote!(#inner::VALUES)
         } else {
             quote!(&[])
         };
-        let ui = ui_tokens(self.ui);
-        let range = range_tokens(self.range, self.ident.span());
-        let format = format_tokens(self.format);
-        let in_ui = field_in_ui_tokens(self.in_ui.as_ref(), self.ident.span());
+        let ui = ui_tokens(self.ui.control);
+        let range = range_tokens(self.ui.range, span);
+        let format = format_tokens(self.ui.format);
+        let in_ui = field_in_ui_tokens(self.ui.in_ui.as_ref(), span);
 
         quote!(::repo_tools::config::FieldMeta {
-            key: #key,
-            long: #long,
-            short: #short,
-            env: #env,
-            legacy_field: #legacy_field,
-            conflicts: &[#(#conflicts),*],
-            docs: #docs,
-            required: #required,
-            default: #default,
-            values: #values,
-            config: #config,
-            implicit: #implicit,
-            ui: #ui,
-            range: #range,
-            format: #format,
-            in_ui: #in_ui,
+            binding: ::repo_tools::config::FieldBinding {
+                key: #key,
+                long: #long,
+                short: #short,
+                env: #env,
+                legacy_field: #legacy_field,
+            },
+            behavior: ::repo_tools::config::FieldBehavior {
+                config: #config,
+                required: #required,
+                implicit: #implicit,
+                conflicts: &[#(#conflicts),*],
+            },
+            documentation: ::repo_tools::config::FieldDocumentation {
+                docs: #docs,
+                default: #default,
+                values: #values,
+            },
+            in_app: ::repo_tools::config::FieldUi {
+                control: #ui,
+                range: #range,
+                format: #format,
+                placement: #in_ui,
+            },
         })
     }
 }

@@ -6,10 +6,16 @@ use crate::trace::{TraceGuards, TraceOptions};
 
 use super::{ConfigAudit, ConfigError, LoadOptions, LoadSettings};
 
+/// Resolved settings values grouped separately from audit and guard state.
+pub struct SettingsValues<S> {
+    /// Settings instance produced by the generated loader.
+    pub settings: S,
+}
+
 /// Settings values paired with the assignment audit trail from one load.
 pub struct SettingsLoad<S> {
-    /// Resolved settings values.
-    pub settings: S,
+    /// Resolved settings values grouped for composition with audit state.
+    pub values: SettingsValues<S>,
 
     /// Recorded setting assignments and their sources.
     pub audit: ConfigAudit,
@@ -17,8 +23,8 @@ pub struct SettingsLoad<S> {
 
 /// Settings returned by the configuration builder with their audit trail and guards.
 pub struct Loaded<S> {
-    /// Resolved settings values.
-    pub settings: S,
+    /// Resolved settings values grouped for composition with runtime state.
+    pub values: SettingsValues<S>,
 
     /// Trace guards that must stay alive until shutdown.
     pub guards: Option<TraceGuards>,
@@ -165,7 +171,7 @@ impl<S: LoadSettings> ConfigBuilder<S> {
         };
         let args = self.args.unwrap_or_else(|| std::env::args_os().collect());
         let SettingsLoad {
-            settings,
+            values: SettingsValues { settings },
             mut audit,
         } = S::load_from_options(args, &options)?;
 
@@ -186,7 +192,7 @@ impl<S: LoadSettings> ConfigBuilder<S> {
         audit.flush();
 
         Ok(Loaded {
-            settings,
+            values: SettingsValues { settings },
             guards,
             audit,
         })

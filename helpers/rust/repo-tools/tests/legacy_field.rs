@@ -30,10 +30,10 @@ fn schema_metadata_and_reference_include_the_legacy_field() {
     let field = runtime
         .fields
         .iter()
-        .find(|field| field.key == "custom_named_setting")
+        .find(|field| field.binding.key == "custom_named_setting")
         .expect("field");
 
-    assert_eq!(field.legacy_field, Some("legacySettingName"));
+    assert_eq!(field.binding.legacy_field, Some("legacySettingName"));
 
     let settings = Settings {
         runtime: Runtime {

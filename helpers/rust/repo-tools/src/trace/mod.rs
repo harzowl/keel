@@ -127,54 +127,88 @@ pub struct TraceSelection {
     pub groups: Vec<String>,
 }
 
-/// Repository-specific options for the shared trace stack.
-#[derive(Debug, Clone, bon::Builder)]
-pub struct TraceOptions {
+/// Logging program identity, directory, filters and panic target for one trace stack.
+#[derive(Debug, Clone)]
+pub struct TraceLogging {
     /// Program name used for daily log files and trace report defaults.
-    #[builder(into)]
     pub program_name: String,
 
     /// Directory receiving daily log files and default trace reports.
-    #[builder(into)]
     pub log_dir: PathBuf,
 
-    /// Whether the console mirror is enabled in addition to the daily file. Defaults to `true`.
-    #[builder(default = true)]
+    /// Whether the console mirror is enabled in addition to the daily file.
     pub console: bool,
 
-    /// Panic log target; the panic message is logged before the default hook runs. Defaults to `program_name`.
-    #[builder(skip = program_name.clone())]
+    /// Panic log target logged before the default hook runs.
     pub panic_target: String,
 
-    /// Filter used when tracing is disabled. Defaults to `info`.
-    #[builder(into, default = DEFAULT_FILTER.to_owned())]
+    /// Filter used when tracing is disabled.
     pub default_filter: String,
 
-    /// Filter used when tracing is enabled. Defaults to `debug`.
-    #[builder(into, default = DEFAULT_TRACE_FILTER.to_owned())]
+    /// Filter used when tracing is enabled.
     pub trace_filter: String,
+}
 
-    /// Trace report destination; `None` selects a dated path under the log directory. Defaults to `None`.
-    #[builder(into)]
+/// Repository-specific options for the shared trace stack.
+#[derive(Debug, Clone)]
+pub struct TraceOptions {
+    /// Program identity, log directory, filters and panic target.
+    pub logging: TraceLogging,
+
+    /// Trace report destination; `None` selects a dated path under the log directory.
     pub trace_output: Option<PathBuf>,
 
-    /// Selected trace groups and frame events. Defaults to tracing disabled with all flags off.
-    #[builder(default = TraceSelection::default())]
+    /// Selected trace groups and frame events.
     pub selection: TraceSelection,
 
-    /// Repository-defined target groups. Defaults to empty.
-    #[builder(default = Vec::new())]
+    /// Repository-defined target groups recorded when selected.
     pub target_groups: Vec<TraceTargetGroup>,
 }
 
+#[bon::bon]
 impl TraceOptions {
+    /// Builds trace options from logging, destination and selection inputs.
+    ///
+    /// Omitted console defaults to true, panic target to the program name,
+    /// filters to info and debug, trace output to none and selection disabled.
+    #[builder(
+        builder_type(vis = "pub"),
+        start_fn(name = builder, vis = "pub"),
+        finish_fn(name = build, vis = "pub")
+    )]
+    fn assemble(
+        #[builder(into)] program_name: String,
+        #[builder(into)] log_dir: PathBuf,
+        #[builder(default = true)] console: bool,
+        #[builder(default = program_name.clone())] panic_target: String,
+        #[builder(into, default = DEFAULT_FILTER.to_owned())] default_filter: String,
+        #[builder(into, default = DEFAULT_TRACE_FILTER.to_owned())] trace_filter: String,
+        #[builder(into)] trace_output: Option<PathBuf>,
+        #[builder(default = TraceSelection::default())] selection: TraceSelection,
+        #[builder(default = Vec::new())] target_groups: Vec<TraceTargetGroup>,
+    ) -> Self {
+        Self {
+            logging: TraceLogging {
+                program_name,
+                log_dir,
+                console,
+                panic_target,
+                default_filter,
+                trace_filter,
+            },
+            trace_output,
+            selection,
+            target_groups,
+        }
+    }
+
     /// Returns the effective subscriber filter for the current trace state.
     #[must_use]
     pub fn effective_filter(&self) -> String {
         if self.selection.enabled {
-            self.trace_filter.clone()
+            self.logging.trace_filter.clone()
         } else {
-            self.default_filter.clone()
+            self.logging.default_filter.clone()
         }
     }
 
@@ -182,14 +216,17 @@ impl TraceOptions {
     ///
     /// Keep the returned guards alive until shutdown so output flushes on drop.
     pub fn init(&self) -> Result<TraceGuards, TraceError> {
-        validate_program_name(&self.program_name)?;
+        validate_program_name(&self.logging.program_name)?;
 
-        std::fs::create_dir_all(&self.log_dir)
+        std::fs::create_dir_all(&self.logging.log_dir)
             .map_err(|source| TraceError::LogDirectory { source })?;
 
         let date = utc_date();
-        let log_path = daily_log_path(&self.log_dir, &self.program_name, &date);
-        let daily = DailyLog::new(self.log_dir.clone(), self.program_name.clone());
+        let log_path = daily_log_path(&self.logging.log_dir, &self.logging.program_name, &date);
+        let daily = DailyLog::new(
+            self.logging.log_dir.clone(),
+            self.logging.program_name.clone(),
+        );
         let (writer, file_guard) = tracing_appender::non_blocking(daily);
         let file_layer = tracing_subscriber::fmt::layer()
             .with_writer(writer)
@@ -197,7 +234,7 @@ impl TraceOptions {
         let main_filter = EnvFilter::try_from_default_env()
             .unwrap_or_else(|_| EnvFilter::new(self.effective_filter()));
         let console_filter = EnvFilter::try_from_default_env()
-            .unwrap_or_else(|_| EnvFilter::new(&self.default_filter));
+            .unwrap_or_else(|_| EnvFilter::new(&self.logging.default_filter));
         let console_layer = tracing_subscriber::fmt::layer()
             .with_writer(io::stderr)
             .with_ansi(false);
@@ -205,9 +242,9 @@ impl TraceOptions {
         let trace_file = trace_report_path(self);
         let trace = open_trace_layer(self, trace_file.as_deref())?;
 
-        install_panic_hook(&self.panic_target);
+        install_panic_hook(&self.logging.panic_target);
 
-        let console_optional = self.console.then_some(console_layer);
+        let console_optional = self.logging.console.then_some(console_layer);
         let registry = tracing_subscriber::registry()
             .with(main_filter)
             .with(console_optional.with_filter(console_filter))
@@ -350,10 +387,10 @@ fn default_trace_path(options: &TraceOptions) -> PathBuf {
         .map_or(0, |duration| duration.as_millis());
     let date = utc_date();
 
-    options
-        .log_dir
-        .join("traces")
-        .join(format!("{}-{date}-{stamp}.json", options.program_name))
+    options.logging.log_dir.join("traces").join(format!(
+        "{}-{date}-{stamp}.json",
+        options.logging.program_name
+    ))
 }
 
 /// Reduces a path to its last component so logs avoid host directories.

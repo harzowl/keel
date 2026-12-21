@@ -33,7 +33,4 @@ cargo clippy --manifest-path "$derive_manifest" --all-targets -- -D warnings
 cargo run --quiet --manifest-path "$rust_manifest" -- check \
     --root helpers/rust/xtask-checks/src \
     --root helpers/rust/repo-tools/src \
-    --root helpers/rust/repo-tools-derive/src \
-    --max-struct-fields 40 \
-    --max-container-bag-fields 20 \
-    --similar-struct-min-shared 1000
+    --root helpers/rust/repo-tools-derive/src

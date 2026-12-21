@@ -75,20 +75,27 @@ impl fmt::Display for AssignmentSource {
     }
 }
 
-/// One recorded setting assignment with its dotted key, value and source.
+/// Dotted key, rendered value and redaction state of one recorded assignment.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SettingAssignment {
+pub struct AssignmentDetail {
     /// Dotted setting key such as `paths.input_dir`.
     pub key: String,
 
     /// Resolved value text; already redacted for secret fields.
     pub value: String,
 
-    /// Source that supplied the value.
-    pub source: AssignmentSource,
-
     /// Whether the owning field opted into redaction.
     pub secret: bool,
+}
+
+/// One recorded setting assignment with its dotted key, value and source.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SettingAssignment {
+    /// Dotted setting key, resolved value text and redaction state.
+    pub detail: AssignmentDetail,
+
+    /// Source that supplied the value.
+    pub source: AssignmentSource,
 }
 
 /// Collection of assignment records held by a loaded configuration.
@@ -114,10 +121,12 @@ impl ConfigAudit {
         secret: bool,
     ) {
         self.assignments.push(SettingAssignment {
-            key: key.into(),
-            value: value.into(),
+            detail: AssignmentDetail {
+                key: key.into(),
+                value: value.into(),
+                secret,
+            },
             source,
-            secret,
         });
     }
 
@@ -140,13 +149,15 @@ impl ConfigAudit {
     /// Records the default config file path and whether it was created.
     pub fn record_default_file(&mut self, path: &std::path::Path, created: bool) {
         self.assignments.push(SettingAssignment {
-            key: "config.file".to_owned(),
-            value: visible_file_name(path),
+            detail: AssignmentDetail {
+                key: "config.file".to_owned(),
+                value: visible_file_name(path),
+                secret: false,
+            },
             source: AssignmentSource::DefaultConfigFile {
                 path: path.to_path_buf(),
                 created,
             },
-            secret: false,
         });
     }
 
@@ -164,15 +175,15 @@ impl ConfigAudit {
     /// Emits every assignment through the shared trace logger.
     pub fn flush(&self) {
         for assignment in &self.assignments {
-            let value = if assignment.secret {
+            let value = if assignment.detail.secret {
                 "[redacted]"
             } else {
-                assignment.value.as_str()
+                assignment.detail.value.as_str()
             };
 
             tracing::info!(
                 target: "repo_tools::config",
-                key = %assignment.key,
+                key = %assignment.detail.key,
                 value = %value,
                 source = %assignment.source,
                 "setting assigned"

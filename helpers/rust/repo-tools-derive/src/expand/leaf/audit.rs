@@ -20,9 +20,9 @@ struct SourceCheck {
 impl Leaf {
     /// OR-chains sources in precedence order and records the winning source.
     pub(super) fn resolve(&self) -> TokenStream {
-        let ident = &self.ident;
-        let key = &self.key;
-        let secret = self.secret;
+        let ident = &self.core.ident;
+        let key = &self.core.key;
+        let secret = self.flags.secret;
         let mut tokens = vec![quote! {
             let id = format!("{path}{}", #key);
         }];
@@ -58,13 +58,13 @@ impl Leaf {
 
 /// Pushes every source binding and its option token in precedence order.
 fn bindings(leaf: &Leaf, tokens: &mut Vec<TokenStream>, sources: &mut Vec<TokenStream>) {
-    if leaf.config {
+    if leaf.flags.config {
         let SourceTokens { binding, source } = set_source(leaf);
         tokens.push(binding);
         sources.push(source);
     }
 
-    if leaf.cli {
+    if leaf.cli.cli {
         let CliSource {
             binding,
             conflict,
@@ -79,13 +79,13 @@ fn bindings(leaf: &Leaf, tokens: &mut Vec<TokenStream>, sources: &mut Vec<TokenS
         sources.push(source);
     }
 
-    if leaf.env.is_some() && !leaf.cli {
+    if leaf.cli.env.is_some() && !leaf.cli.cli {
         let SourceTokens { binding, source } = env_source(leaf);
         tokens.push(binding);
         sources.push(source);
     }
 
-    if leaf.config {
+    if leaf.flags.config {
         let SourceTokens { binding, source } = file_source(leaf);
         tokens.push(binding);
         sources.push(source);
@@ -96,27 +96,27 @@ fn bindings(leaf: &Leaf, tokens: &mut Vec<TokenStream>, sources: &mut Vec<TokenS
 fn source_checks(leaf: &Leaf) -> Vec<SourceCheck> {
     let mut checks = Vec::new();
 
-    if leaf.config {
+    if leaf.flags.config {
         checks.push(source_check(
             quote!(set.is_some()),
             quote!(::repo_tools::config::AssignmentSource::Set),
         ));
     }
 
-    if leaf.cli
+    if leaf.cli.cli
         && let Some(source) = cli_source_expr(leaf)
     {
         checks.push(source_check(quote!(cli.is_some()), source));
     }
 
-    if leaf.env.is_some()
-        && !leaf.cli
+    if leaf.cli.env.is_some()
+        && !leaf.cli.cli
         && let Some(source) = env_source_expr(leaf)
     {
         checks.push(source_check(quote!(env_value.is_some()), source));
     }
 
-    if leaf.config {
+    if leaf.flags.config {
         checks.push(source_check(
             quote!(file_value.is_some()),
             quote! {
@@ -138,11 +138,11 @@ fn source_check(condition: TokenStream, source: TokenStream) -> SourceCheck {
 
 /// Builds the dedicated-option or environment source for a CLI field.
 fn cli_source_expr(leaf: &Leaf) -> Option<TokenStream> {
-    let lit_long = leaf.long.as_ref()?;
-    let long = LitStr::new(lit_long, leaf.ident.span());
+    let lit_long = leaf.cli.long.as_ref()?;
+    let long = LitStr::new(lit_long, leaf.core.ident.span());
 
-    if let Some(env) = leaf.env.as_ref() {
-        let env = LitStr::new(env, leaf.ident.span());
+    if let Some(env) = leaf.cli.env.as_ref() {
+        let env = LitStr::new(env, leaf.core.ident.span());
 
         return Some(cli_env_source(&long, &env));
     }
@@ -178,8 +178,8 @@ fn cli_option_source(long: &LitStr) -> TokenStream {
 
 /// Builds the environment source for an environment-only field.
 fn env_source_expr(leaf: &Leaf) -> Option<TokenStream> {
-    let env = leaf.env.as_ref()?;
-    let env = LitStr::new(env, leaf.ident.span());
+    let env = leaf.cli.env.as_ref()?;
+    let env = LitStr::new(env, leaf.core.ident.span());
 
     Some(quote! {
         ::repo_tools::config::AssignmentSource::Environment {

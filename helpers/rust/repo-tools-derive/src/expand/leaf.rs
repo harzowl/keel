@@ -2,84 +2,18 @@
 
 use proc_macro2::TokenStream;
 use quote::quote;
-use syn::{Expr, Ident, LitChar, LitStr, Type};
+use syn::{Expr, Ident, LitChar, LitStr};
 
 mod audit;
+mod facts;
 mod meta;
+
+use facts::{Leaf, LeafCli, LeafCore, LeafFallback, LeafFlags, LeafUi};
 
 use meta::parser;
 
 use super::FieldPart;
-use crate::model::{DefaultValue, Field, FieldKind, UiAttr, UiFormat, UiKind, UiRange};
-
-/// Resolved leaf facts shared by every code generator for the field.
-pub(super) struct Leaf {
-    /// Rust field name; the source of `key`, `long` and `env`.
-    ident: Ident,
-
-    /// Last segment of the clap id and `--set` path, for example `data_dir`.
-    key: String,
-
-    /// Type clap and serde see; the inner type when the field is `Option<T>`.
-    inner: Type,
-
-    /// Documentation joined into one string.
-    docs: String,
-
-    /// Generated long option, when `cli` is set.
-    long: Option<String>,
-
-    /// Generated short option, when `cli` and `short` are set.
-    short: Option<char>,
-
-    /// Environment suffix, when `env` is set.
-    env: Option<String>,
-
-    /// Whether the field belongs in TOML and `--set`.
-    config: bool,
-
-    /// Whether a dedicated flag is generated.
-    cli: bool,
-
-    /// Whether the field is `Option<T>`.
-    optional: bool,
-
-    /// Whether the value is required after merging.
-    required: bool,
-
-    /// Fallback applied when no source supplies a value.
-    default: DefaultValue,
-
-    /// Default shown in help and the generated reference.
-    default_text: Option<String>,
-
-    /// Whether the type implements `ValueEnum`.
-    value_enum: bool,
-
-    /// Value a bare flag resolves to, for example `--trace` meaning all.
-    implicit: Option<Expr>,
-
-    /// In-app control kind override.
-    ui: Option<UiKind>,
-
-    /// Slider bounds override.
-    range: Option<UiRange>,
-
-    /// Slider value format override.
-    format: Option<UiFormat>,
-
-    /// In-app page placement override.
-    in_ui: Option<UiAttr>,
-
-    /// Original external setting name for generated documentation.
-    legacy_field: Option<String>,
-
-    /// Sibling boolean fields that conflict with this one.
-    conflicts: Vec<String>,
-
-    /// Whether this field's audit value is redacted.
-    secret: bool,
-}
+use crate::model::{DefaultValue, Field, FieldKind};
 
 impl Leaf {
     /// Reads the leaf facts from a parsed field.
@@ -98,34 +32,44 @@ impl Leaf {
         } = &field.kind
         else {
             return Err(syn::Error::new_spanned(
-                &field.ident,
+                &field.attrs.ident,
                 "expected a leaf setting",
             ));
         };
 
         Ok(Self {
-            ident: field.ident.clone(),
-            key: field.ident.to_string(),
-            inner: (**inner).clone(),
-            docs: field.docs.join("\n"),
-            long: cli.then(|| long_name(&field.ident)),
-            short: field.short,
-            env: env.then(|| env_name(&field.ident)),
-            config: *config,
-            cli: *cli,
-            optional: *optional,
-            required: *required,
-            default: (**default).clone(),
-            default_text: default_text.clone(),
-            value_enum: *value_enum,
-            implicit: implicit.as_deref().cloned(),
-            ui: field.ui,
-            range: field.range,
-            format: field.format,
-            in_ui: field.in_ui.clone(),
-            legacy_field: field.legacy_field.clone(),
-            conflicts: field.conflicts.clone(),
-            secret: field.secret,
+            core: LeafCore {
+                ident: field.attrs.ident.clone(),
+                key: field.attrs.ident.to_string(),
+                inner: (**inner).clone(),
+                docs: field.attrs.docs.join("\n"),
+            },
+            cli: LeafCli {
+                cli: *cli,
+                long: cli.then(|| long_name(&field.attrs.ident)),
+                short: field.attrs.short,
+                env: env.then(|| env_name(&field.attrs.ident)),
+                legacy_field: field.attrs.legacy_field.clone(),
+            },
+            flags: LeafFlags {
+                config: *config,
+                optional: *optional,
+                required: *required,
+                value_enum: *value_enum,
+                secret: field.attrs.secret,
+                conflicts: field.attrs.conflicts.clone(),
+            },
+            fallback: LeafFallback {
+                default: (**default).clone(),
+                default_text: default_text.clone(),
+                implicit: implicit.as_deref().cloned(),
+            },
+            ui: LeafUi {
+                control: field.attrs.ui,
+                range: field.attrs.range,
+                format: field.attrs.format,
+                in_ui: field.attrs.in_ui.clone(),
+            },
         })
     }
 }
@@ -134,17 +78,17 @@ impl FieldPart {
     /// Builds the pieces for a leaf.
     pub(super) fn leaf(field: &Field) -> syn::Result<Self> {
         let leaf = Leaf::new(field)?;
-        let ident = &leaf.ident;
-        let key = leaf.key.clone();
+        let ident = &leaf.core.ident;
+        let key = leaf.core.key.clone();
         let arg = leaf_arg(&leaf);
         let resolve = leaf.resolve();
-        let target = if leaf.config {
+        let target = if leaf.flags.config {
             quote! { out.push(format!("{path}{}", #key)); }
         } else {
             TokenStream::new()
         };
-        let file = if leaf.config {
-            let inner = &leaf.inner;
+        let file = if leaf.flags.config {
+            let inner = &leaf.core.inner;
 
             quote!(#ident: Option<#inner>)
         } else {
@@ -167,12 +111,12 @@ impl FieldPart {
 
 /// Builds the compiled-default write for this leaf when it belongs in TOML.
 fn default_doc_for(leaf: &Leaf) -> TokenStream {
-    if !leaf.config {
+    if !leaf.flags.config {
         return TokenStream::new();
     }
 
-    let ident = &leaf.ident;
-    let key = LitStr::new(&leaf.key, leaf.ident.span());
+    let ident = &leaf.core.ident;
+    let key = LitStr::new(&leaf.core.key, leaf.core.ident.span());
 
     quote! {
         ::repo_tools::config::insert_default_value(table, #key, &self.#ident);
@@ -183,15 +127,15 @@ fn default_doc_for(leaf: &Leaf) -> TokenStream {
 fn leaf_arg(leaf: &Leaf) -> TokenStream {
     let mut args = Vec::new();
 
-    if leaf.cli {
+    if leaf.cli.cli {
         args.push(visible_arg(leaf));
     }
 
-    if leaf.env.is_some() && !leaf.cli {
+    if leaf.cli.env.is_some() && !leaf.cli.cli {
         args.push(env_arg(leaf));
     }
 
-    if leaf.config {
+    if leaf.flags.config {
         args.push(set_arg(leaf));
     }
 
@@ -200,20 +144,20 @@ fn leaf_arg(leaf: &Leaf) -> TokenStream {
 
 /// Builds the visible dedicated option.
 fn visible_arg(leaf: &Leaf) -> TokenStream {
-    let key = &leaf.key;
-    let long = leaf.long.as_ref().expect("cli implies a long option");
-    let value_name = value_name(&leaf.key);
-    let help = LitStr::new(&leaf.help_text(), leaf.ident.span());
-    let parser = parser(&leaf.inner, leaf.value_enum);
-    let short = short_assign(leaf.short);
-    let env = leaf.env.as_ref().map(|env| {
+    let key = &leaf.core.key;
+    let long = leaf.cli.long.as_ref().expect("cli implies a long option");
+    let value_name = value_name(&leaf.core.key);
+    let help = LitStr::new(&leaf.help_text(), leaf.core.ident.span());
+    let parser = parser(&leaf.core.inner, leaf.flags.value_enum);
+    let short = short_assign(leaf.cli.short);
+    let env = leaf.cli.env.as_ref().map(|env| {
         quote! {
             arg = arg
                 .env(format!("{env_prefix}{}", #env))
                 .hide_env_values(true);
         }
     });
-    let implicit = leaf.implicit.as_ref().map(implicit_arg);
+    let implicit = leaf.fallback.implicit.as_ref().map(implicit_arg);
 
     quote! {
         let id = format!("{path}{}", #key);
@@ -233,9 +177,9 @@ fn visible_arg(leaf: &Leaf) -> TokenStream {
 
 /// Builds a hidden environment-only argument.
 fn env_arg(leaf: &Leaf) -> TokenStream {
-    let key = &leaf.key;
-    let env = leaf.env.as_ref().expect("checked by the caller");
-    let parser = parser(&leaf.inner, leaf.value_enum);
+    let key = &leaf.core.key;
+    let env = leaf.cli.env.as_ref().expect("checked by the caller");
+    let parser = parser(&leaf.core.inner, leaf.flags.value_enum);
 
     quote! {
         let env_id = format!("env.{path}{}", #key);
@@ -253,9 +197,9 @@ fn env_arg(leaf: &Leaf) -> TokenStream {
 
 /// Builds a hidden argument used by `--set`.
 fn set_arg(leaf: &Leaf) -> TokenStream {
-    let key = &leaf.key;
-    let value_name = value_name(&leaf.key);
-    let parser = parser(&leaf.inner, leaf.value_enum);
+    let key = &leaf.core.key;
+    let value_name = value_name(&leaf.core.key);
+    let parser = parser(&leaf.core.inner, leaf.flags.value_enum);
 
     quote! {
         let set_id = format!("set.{path}{}", #key);
@@ -293,8 +237,8 @@ struct CliSource {
 
 /// Builds the `--set` binding.
 fn set_source(leaf: &Leaf) -> SourceTokens {
-    let key = &leaf.key;
-    let inner = &leaf.inner;
+    let key = &leaf.core.key;
+    let inner = &leaf.core.inner;
 
     SourceTokens {
         binding: quote! {
@@ -307,12 +251,12 @@ fn set_source(leaf: &Leaf) -> SourceTokens {
 
 /// Builds the dedicated-option binding and its conflict check.
 fn cli_source(leaf: &Leaf) -> CliSource {
-    let inner = &leaf.inner;
+    let inner = &leaf.core.inner;
     let binding = quote! {
         let cli = matches.get_one::<#inner>(&id).cloned();
     };
 
-    if !leaf.config {
+    if !leaf.flags.config {
         return CliSource {
             binding,
             conflict: None,
@@ -321,9 +265,10 @@ fn cli_source(leaf: &Leaf) -> CliSource {
     }
 
     let long = leaf
+        .cli
         .long
         .as_ref()
-        .map(|long| LitStr::new(long, leaf.ident.span()));
+        .map(|long| LitStr::new(long, leaf.core.ident.span()));
     let conflict = quote! {
         if set.is_some()
             && matches.value_source(&id)
@@ -345,8 +290,8 @@ fn cli_source(leaf: &Leaf) -> CliSource {
 
 /// Builds the environment-only binding.
 fn env_source(leaf: &Leaf) -> SourceTokens {
-    let key = &leaf.key;
-    let inner = &leaf.inner;
+    let key = &leaf.core.key;
+    let inner = &leaf.core.inner;
 
     SourceTokens {
         binding: quote! {
@@ -359,7 +304,7 @@ fn env_source(leaf: &Leaf) -> SourceTokens {
 
 /// Builds the TOML fallback.
 fn file_source(leaf: &Leaf) -> SourceTokens {
-    let ident = &leaf.ident;
+    let ident = &leaf.core.ident;
 
     SourceTokens {
         binding: quote! {
@@ -373,17 +318,17 @@ fn file_source(leaf: &Leaf) -> SourceTokens {
 
 /// Applies the optional/required/default rules to a source expression.
 fn resolved_value(leaf: &Leaf, value: &TokenStream) -> TokenStream {
-    if leaf.optional {
+    if leaf.flags.optional {
         return quote!(#value);
     }
 
-    if leaf.required {
+    if leaf.flags.required {
         return quote!(
             #value.ok_or_else(|| ::repo_tools::config::ConfigError::Missing { key: id.clone() })?
         );
     }
 
-    match &leaf.default {
+    match &leaf.fallback.default {
         DefaultValue::Default => quote!(#value.unwrap_or_default()),
         DefaultValue::Expr { value: expr } => quote!(#value.unwrap_or(#expr)),
         DefaultValue::None => quote!(#value.expect("macro validated the field")),

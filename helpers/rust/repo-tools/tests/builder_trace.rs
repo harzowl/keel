@@ -55,7 +55,7 @@ fn builder_initializes_trace_and_flushes_assignments_after_init() {
             .audit
             .assignments()
             .iter()
-            .any(|assignment| assignment.key == "paths.dynamic")
+            .any(|assignment| assignment.detail.key == "paths.dynamic")
     );
     drop(loaded);
 

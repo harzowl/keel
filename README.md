@@ -65,7 +65,7 @@ let loaded = Settings::builder()
     })
     .load()?;
 
-let settings = loaded.settings;
+let settings = loaded.values.settings;
 let audit = loaded.audit;
 let _guards = loaded.guards;
 ```

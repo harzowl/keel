@@ -80,7 +80,7 @@ fn assignment<'a>(audit: &'a ConfigAudit, key: &str) -> &'a SettingAssignment {
     audit
         .assignments()
         .iter()
-        .find(|assignment| assignment.key == key)
+        .find(|assignment| assignment.detail.key == key)
         .expect("assignment")
 }
 
@@ -94,6 +94,7 @@ fn records_each_source_with_key_value_and_origin() {
     );
     assert!(
         assignment(&default.audit, "paths.data_dir")
+            .detail
             .value
             .contains("/default")
     );
@@ -108,6 +109,7 @@ fn records_each_source_with_key_value_and_origin() {
     );
     assert!(
         assignment(&cli.audit, "paths.data_dir")
+            .detail
             .value
             .contains("/cli")
     );
@@ -115,7 +117,10 @@ fn records_each_source_with_key_value_and_origin() {
         assignment(&cli.audit, "diagnostics.level").source,
         AssignmentSource::Set
     );
-    assert_eq!(assignment(&cli.audit, "diagnostics.level").value, "4");
+    assert_eq!(
+        assignment(&cli.audit, "diagnostics.level").detail.value,
+        "4"
+    );
 
     temp_env::with_var("AUDITAPP_DATA_DIR", Some("/env"), || {
         let env = load(&["app"]);
@@ -128,6 +133,7 @@ fn records_each_source_with_key_value_and_origin() {
         );
         assert!(
             assignment(&env.audit, "paths.data_dir")
+                .detail
                 .value
                 .contains("/env")
         );
@@ -150,6 +156,7 @@ fn records_each_source_with_key_value_and_origin() {
     );
     assert!(
         assignment(&file.audit, "paths.data_dir")
+            .detail
             .value
             .contains("/file")
     );
@@ -187,8 +194,8 @@ fn secret_value_is_redacted_in_audit_output() {
     let loaded = load(&["app"]);
     let token = assignment(&loaded.audit, "paths.token");
 
-    assert!(token.secret);
-    assert_eq!(token.value, "[redacted]");
+    assert!(token.detail.secret);
+    assert_eq!(token.detail.value, "[redacted]");
 
     let buffer = Buffer::default();
     let subscriber = tracing_subscriber::fmt()
@@ -218,14 +225,14 @@ fn dynamic_builder_assignments_are_recorded_and_redactable() {
     let visible = assignment(&loaded.audit, "paths.runtime");
 
     assert_eq!(visible.source, AssignmentSource::Dynamic);
-    assert_eq!(visible.value, "/runtime");
-    assert!(!visible.secret);
+    assert_eq!(visible.detail.value, "/runtime");
+    assert!(!visible.detail.secret);
 
     let secret = assignment(&loaded.audit, "paths.runtime_secret");
 
     assert_eq!(secret.source, AssignmentSource::Dynamic);
-    assert_eq!(secret.value, "[redacted]");
-    assert!(secret.secret);
+    assert_eq!(secret.detail.value, "[redacted]");
+    assert!(secret.detail.secret);
     assert!(!format!("{:?}", loaded.audit).contains("raw-secret"));
 }
 
@@ -243,7 +250,7 @@ fn default_file_write_is_recorded_in_audit() {
             .audit
             .assignments()
             .iter()
-            .find(|assignment| assignment.key == "config.file")
+            .find(|assignment| assignment.detail.key == "config.file")
             .expect("file record");
 
         assert!(matches!(
