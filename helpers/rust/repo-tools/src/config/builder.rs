@@ -2,7 +2,7 @@
 
 use std::marker::PhantomData;
 
-use crate::trace::{TraceGuards, TraceOptions, init as init_trace};
+use crate::trace::{TraceGuards, TraceOptions};
 
 use super::{ConfigAudit, ConfigError, LoadOptions, LoadSettings};
 
@@ -174,11 +174,11 @@ impl<S: LoadSettings> ConfigBuilder<S> {
         }
 
         let guards = match self.trace {
-            Some(TraceRequest::Options { options }) => Some(init_trace(&options)?),
+            Some(TraceRequest::Options { options }) => Some(options.init()?),
             Some(TraceRequest::WithSettings { build }) => {
                 let options = build(&settings);
 
-                Some(init_trace(&options)?)
+                Some(options.init()?)
             }
             None => None,
         };

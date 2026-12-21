@@ -23,24 +23,30 @@ pub(crate) struct DocFailure {
     pub(crate) message: String,
 }
 
-/// Returns the line and description of each item without documentation.
-pub(crate) fn failures(file: &syn::File) -> Vec<DocFailure> {
-    let mut checker = Checker {
-        failures: Vec::new(),
-    };
-
-    checker.visit_file(file);
-
-    checker.failures
-}
-
 /// Walks the syntax tree and records items that lack a `///` comment.
-struct Checker {
+pub(crate) struct Checker {
     /// Findings recorded while visiting items.
     failures: Vec<DocFailure>,
 }
 
 impl Checker {
+    /// Builds an empty documentation checker.
+    pub(crate) fn new() -> Self {
+        Self {
+            failures: Vec::new(),
+        }
+    }
+
+    /// Checks every item in one parsed file for missing or restated documentation.
+    pub(crate) fn scan(&mut self, file: &syn::File) {
+        self.visit_file(file);
+    }
+
+    /// Returns the documentation findings collected by this checker.
+    pub(crate) fn finish(self) -> Vec<DocFailure> {
+        self.failures
+    }
+
     /// Records missing or restatement-only documentation for one named item.
     fn require(&mut self, attrs: &[Attribute], name: &str, span: Span, kind: &str) {
         let Some(text) = doc_text(attrs) else {

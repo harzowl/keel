@@ -4,31 +4,33 @@ use quote::ToTokens;
 
 use super::{Field, FieldKind, Schema, is_bool_type};
 
-/// Validates conflict targets and mirrors every relation onto its peer.
-pub(super) fn normalize_conflicts(schema: &mut Schema) -> syn::Result<()> {
-    let names = schema
-        .fields
-        .iter()
-        .map(|field| field.ident.to_string())
-        .collect::<Vec<_>>();
-    let bools = schema.fields.iter().map(is_bool_leaf).collect::<Vec<_>>();
-    let mut relations = schema
-        .fields
-        .iter()
-        .map(|field| field.conflicts.clone())
-        .collect::<Vec<_>>();
+impl Schema {
+    /// Validates conflict targets and mirrors every relation onto its peer.
+    pub(super) fn normalize_conflicts(&mut self) -> syn::Result<()> {
+        let names = self
+            .fields
+            .iter()
+            .map(|field| field.ident.to_string())
+            .collect::<Vec<_>>();
+        let bools = self.fields.iter().map(is_bool_leaf).collect::<Vec<_>>();
+        let mut relations = self
+            .fields
+            .iter()
+            .map(|field| field.conflicts.clone())
+            .collect::<Vec<_>>();
 
-    for index in 0..schema.fields.len() {
-        validate_field(schema, index, &names, &bools, &mut relations)?;
+        for index in 0..self.fields.len() {
+            validate_field(self, index, &names, &bools, &mut relations)?;
+        }
+
+        for (index, list) in relations.iter_mut().enumerate() {
+            list.sort_by_key(|target| names.iter().position(|name| name == target));
+            list.dedup();
+            self.fields[index].conflicts = list.clone();
+        }
+
+        Ok(())
     }
-
-    for (index, list) in relations.iter_mut().enumerate() {
-        list.sort_by_key(|target| names.iter().position(|name| name == target));
-        list.dedup();
-        schema.fields[index].conflicts = list.clone();
-    }
-
-    Ok(())
 }
 
 /// Validates one field's conflict list and adds reverse relations.

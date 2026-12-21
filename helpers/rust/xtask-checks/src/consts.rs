@@ -23,12 +23,29 @@ struct Constant {
     value: i128,
 }
 
-/// Checks module and impl constant groups for enum candidates.
-pub(crate) fn failures(file: &syn::File) -> Vec<Violation> {
-    let mut violations = Vec::new();
-    check_items(&file.items, &mut violations);
+/// Accumulates constant-group violations for one parsed source file.
+pub(crate) struct Scanner {
+    /// Violations found so far.
+    violations: Vec<Violation>,
+}
 
-    violations
+impl Scanner {
+    /// Builds an empty constant-group scanner.
+    pub(crate) fn new() -> Self {
+        Self {
+            violations: Vec::new(),
+        }
+    }
+
+    /// Checks module and impl constant groups for enum candidates.
+    pub(crate) fn scan(&mut self, file: &syn::File) {
+        check_items(&file.items, &mut self.violations);
+    }
+
+    /// Returns the constant-group violations collected by this scanner.
+    pub(crate) fn finish(self) -> Vec<Violation> {
+        self.violations
+    }
 }
 
 /// Walks module items and checks each constant scope.

@@ -5,26 +5,24 @@ use syn::{Expr, ExprLit, Ident, Lit, LitFloat, Type, UnOp};
 
 use super::{DefaultValue, is_bool_type, is_numeric_type};
 
-/// Infers readable default text from the fallback expression and field type.
-pub(super) fn infer_default_text(
-    default: &DefaultValue,
-    inner: &Type,
-    value_enum: bool,
-) -> Option<String> {
-    match default {
-        DefaultValue::None => None,
-        DefaultValue::Default => {
-            let ty = inner.to_token_stream().to_string();
+impl DefaultValue {
+    /// Infers readable default text from the fallback expression and field type.
+    pub(super) fn infer_text(&self, inner: &Type, value_enum: bool) -> Option<String> {
+        match self {
+            Self::None => None,
+            Self::Default => {
+                let ty = inner.to_token_stream().to_string();
 
-            if is_bool_type(&ty) {
-                Some("false".to_string())
-            } else if is_numeric_type(&ty) {
-                Some("0".to_string())
-            } else {
-                None
+                if is_bool_type(&ty) {
+                    Some("false".to_string())
+                } else if is_numeric_type(&ty) {
+                    Some("0".to_string())
+                } else {
+                    None
+                }
             }
+            Self::Expr { value } => infer_expr_text(value, value_enum),
         }
-        DefaultValue::Expr { value } => infer_expr_text(value, value_enum),
     }
 }
 

@@ -38,27 +38,32 @@ pub fn default_document<T: DefaultDocument>(value: &T) -> Value {
     Value::Table(table)
 }
 
-/// Writes the compiled defaults to a missing default config file.
-pub fn write_default_config_file(
-    path: &Path,
-    sections: &[SectionMeta],
-    defaults: &Value,
-) -> Result<DefaultConfigWrite, ConfigError> {
-    if path.exists() {
-        return Ok(DefaultConfigWrite {
+impl DefaultConfigWrite {
+    /// Writes the compiled defaults to a missing default config file.
+    ///
+    /// Returns `created = false` without modifying an existing file, and
+    /// writes atomically so an interrupted write leaves no partial file.
+    pub(super) fn write(
+        path: &Path,
+        sections: &[SectionMeta],
+        defaults: &Value,
+    ) -> Result<Self, ConfigError> {
+        if path.exists() {
+            return Ok(Self {
+                path: path.to_path_buf(),
+                created: false,
+            });
+        }
+
+        let text = render_default_config(sections, defaults);
+
+        atomic_write(path, text.as_bytes())?;
+
+        Ok(Self {
             path: path.to_path_buf(),
-            created: false,
-        });
+            created: true,
+        })
     }
-
-    let text = render_default_config(sections, defaults);
-
-    atomic_write(path, text.as_bytes())?;
-
-    Ok(DefaultConfigWrite {
-        path: path.to_path_buf(),
-        created: true,
-    })
 }
 
 /// Renders schema comments and compiled defaults into TOML text.

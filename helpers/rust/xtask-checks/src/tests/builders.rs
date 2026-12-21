@@ -336,7 +336,7 @@ fn shared_check_runs_builder_rules_by_default_and_honors_disable() {
         roots: vec![root.clone()],
         ..Config::default()
     };
-    let failures = crate::check(&enabled);
+    let failures = enabled.check();
     assert!(
         failures
             .iter()
@@ -349,7 +349,7 @@ fn shared_check_runs_builder_rules_by_default_and_honors_disable() {
         roots: vec![root.clone()],
         ..Config::default()
     };
-    let failures = crate::check(&disabled);
+    let failures = disabled.check();
     assert!(
         !failures
             .iter()

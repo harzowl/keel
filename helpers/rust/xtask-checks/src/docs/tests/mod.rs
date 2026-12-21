@@ -1,5 +1,12 @@
 use super::*;
 
+fn failures(file: &syn::File) -> Vec<DocFailure> {
+    let mut checker = Checker::new();
+    checker.scan(file);
+
+    checker.finish()
+}
+
 #[test]
 fn flags_an_undocumented_private_function() {
     let file = syn::parse_file("fn helper() {}").expect("parse");

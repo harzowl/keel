@@ -8,7 +8,10 @@ mod ownership_resolution;
 mod ownership_support;
 
 fn spacing_failures(text: &str) -> Vec<spacing::SpacingFailure> {
-    spacing::failures(text)
+    let mut spacing = spacing::StatementSpacing::new();
+    spacing.scan_lines(text);
+
+    spacing.finish()
 }
 
 #[test]
@@ -55,8 +58,11 @@ fn doc_comment_spacing_allows_groups_attributes_and_openers() {
 
 fn statement_spacing_messages(text: &str) -> Vec<String> {
     let file = syn::parse_file(text).expect("parse");
+    let mut spacing = spacing::StatementSpacing::new();
+    spacing.scan_file(&file);
 
-    spacing::statement_failures(&file)
+    spacing
+        .finish()
         .into_iter()
         .map(|failure| failure.message.to_string())
         .collect()
@@ -91,8 +97,11 @@ fn single_expression_block_needs_no_blank_line() {
 
 fn api_messages(source: &str) -> Vec<String> {
     let file: syn::File = syn::parse_str(source).expect("parse");
+    let mut scanner = api::Scanner::new(false);
+    scanner.scan(&file);
 
-    api::failures(&file, false)
+    scanner
+        .finish()
         .into_iter()
         .map(|violation| violation.message)
         .collect()
@@ -257,13 +266,21 @@ fn api_rules_skip_test_support_and_cfg_test_items() {
     )
     .expect("parse");
 
-    let test_messages: Vec<_> = api::failures(&file, true)
+    let mut test_scanner = api::Scanner::new(true);
+    test_scanner.scan(&file);
+
+    let test_messages: Vec<_> = test_scanner
+        .finish()
         .into_iter()
         .map(|violation| violation.message)
         .collect();
     assert!(test_messages.is_empty(), "{test_messages:?}");
 
-    let production: Vec<_> = api::failures(&file, false)
+    let mut production_scanner = api::Scanner::new(false);
+    production_scanner.scan(&file);
+
+    let production: Vec<_> = production_scanner
+        .finish()
         .into_iter()
         .map(|violation| violation.message)
         .collect();
@@ -277,7 +294,11 @@ fn const_rules_reject_variant_like_constant_groups() {
     )
     .expect("parse");
 
-    let messages: Vec<_> = consts::failures(&file)
+    let mut scanner = consts::Scanner::new();
+    scanner.scan(&file);
+
+    let messages: Vec<_> = scanner
+        .finish()
         .into_iter()
         .map(|violation| violation.message)
         .collect();
@@ -291,8 +312,11 @@ fn const_rules_reject_variant_like_constant_groups() {
 
 fn scalability_messages(source: &str) -> Vec<String> {
     let file: syn::File = syn::parse_str(source).expect("parse");
+    let mut scanner = scalability::Scanner::new();
+    scanner.scan(&file, false);
 
-    scalability::failures(&file, false)
+    scanner
+        .finish()
         .into_iter()
         .map(|violation| violation.message)
         .collect()
@@ -348,6 +372,7 @@ fn config_defaults_stay_strict_without_overrides() {
     assert!(config.check_repeated_values);
     assert!(config.check_matches_guards);
     assert!(config.check_layout_tables);
+    assert!(config.check_function_ownership);
     assert_eq!(config.roots, defaults.roots);
     assert_eq!(config.max_file_lines, defaults.max_file_lines);
 }

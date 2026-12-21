@@ -27,22 +27,33 @@ struct LeafArms {
     set: TokenStream,
 }
 
-/// Builds generated `Default` from the declared config defaults.
-pub(super) fn default_impl(schema: &Schema) -> TokenStream {
-    let name = &schema.name;
-    let fields = schema.fields.iter().map(|field| {
-        let ident = &field.ident;
-        let value = default_value(field);
+impl Schema {
+    /// Builds generated `Default` from the declared config defaults.
+    pub(super) fn default_impl(&self) -> TokenStream {
+        let name = &self.name;
+        let fields = self.fields.iter().map(|field| {
+            let ident = &field.ident;
+            let value = default_value(field);
 
-        quote!(#ident: #value)
-    });
-    let body = quote!(Self { #(#fields),* });
+            quote!(#ident: #value)
+        });
+        let body = quote!(Self { #(#fields),* });
 
-    quote! {
-        impl ::std::default::Default for #name {
-            fn default() -> Self {
-                #body
+        quote! {
+            impl ::std::default::Default for #name {
+                fn default() -> Self {
+                    #body
+                }
             }
+        }
+    }
+
+    /// Builds generated in-app value getters and setters for one settings type.
+    pub(super) fn accessors(&self) -> TokenStream {
+        if self.prefix.is_some() {
+            root_accessors(self)
+        } else {
+            section_accessors(self)
         }
     }
 }
@@ -58,15 +69,6 @@ fn default_value(field: &Field) -> TokenStream {
                 quote!(::std::default::Default::default())
             }
         },
-    }
-}
-
-/// Builds generated in-app value getters and setters for one settings type.
-pub(super) fn accessors(schema: &Schema) -> TokenStream {
-    if schema.prefix.is_some() {
-        root_accessors(schema)
-    } else {
-        section_accessors(schema)
     }
 }
 

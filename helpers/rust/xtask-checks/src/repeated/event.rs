@@ -106,6 +106,13 @@ impl Event {
         )
     }
 
+    /// Returns the deterministic earliest occurrence in one value group.
+    pub(super) fn first(group: &[Event]) -> Option<&Event> {
+        group
+            .iter()
+            .min_by(|left, right| left.path.cmp(&right.path).then(left.line.cmp(&right.line)))
+    }
+
     /// Builds one finding for a value group that met the threshold.
     pub(super) fn failure(&self, group: &[Event]) -> Failure {
         let files = distinct_files(group);
@@ -146,13 +153,6 @@ impl Event {
             message,
         }
     }
-}
-
-/// Returns the deterministic earliest occurrence in one value group.
-pub(super) fn first_event(group: &[Event]) -> Option<&Event> {
-    group
-        .iter()
-        .min_by(|left, right| left.path.cmp(&right.path).then(left.line.cmp(&right.line)))
 }
 
 /// Returns how many distinct files contributed to one value group.

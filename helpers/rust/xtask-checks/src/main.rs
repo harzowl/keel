@@ -66,9 +66,9 @@ struct CheckArgs {
     #[arg(long)]
     no_layout_tables: bool,
 
-    /// Enable crate-visible free function ownership checks.
+    /// Disable crate-visible free function ownership checks.
     #[arg(long)]
-    function_ownership: bool,
+    no_function_ownership: bool,
 
     /// Repository-relative path prefix exempt from function ownership checks; repeatable.
     #[arg(long = "function-ownership-exempt")]
@@ -151,8 +151,8 @@ impl CheckArgs {
             config.check_layout_tables = false;
         }
 
-        if self.function_ownership {
-            config.check_function_ownership = true;
+        if self.no_function_ownership {
+            config.check_function_ownership = false;
         }
 
         if self.no_builders {
@@ -192,7 +192,7 @@ fn main() -> std::process::ExitCode {
             }
         },
     };
-    let failures = repo_kit_checks::check(&config);
+    let failures = config.check();
 
     if failures.is_empty() {
         println!("repo-kit-check: ok");

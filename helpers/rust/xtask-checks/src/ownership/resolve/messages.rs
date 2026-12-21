@@ -2,14 +2,16 @@
 
 use super::super::{FirstParam, TypeDecl};
 
-/// Returns the rendered reference prefix for a first parameter.
-pub(super) fn parameter_prefix(parameter: &FirstParam) -> &'static str {
-    if !parameter.borrowed {
-        ""
-    } else if parameter.mutable {
-        "&mut "
-    } else {
-        "&"
+impl FirstParam {
+    /// Returns the rendered reference prefix for this first parameter.
+    pub(super) fn parameter_prefix(&self) -> &'static str {
+        if !self.borrowed {
+            ""
+        } else if self.mutable {
+            "&mut "
+        } else {
+            "&"
+        }
     }
 }
 

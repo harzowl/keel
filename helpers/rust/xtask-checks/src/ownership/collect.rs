@@ -19,18 +19,20 @@ struct CrateLocation {
     module: Vec<String>,
 }
 
-/// Collects top-level declarations and signatures from one file.
-pub(super) fn collect_file(scanner: &mut Scanner, path: &Path, file: &syn::File) {
-    let location = crate_location(path);
+impl Scanner {
+    /// Collects top-level declarations and signatures from one file.
+    pub(super) fn collect_file(&mut self, path: &Path, file: &syn::File) {
+        let location = crate_location(path);
 
-    scanner.add_crate(&location.crate_name);
-    visit_items(
-        scanner,
-        path,
-        &location.crate_name,
-        &location.module,
-        &file.items,
-    );
+        self.add_crate(&location.crate_name);
+        visit_items(
+            self,
+            path,
+            &location.crate_name,
+            &location.module,
+            &file.items,
+        );
+    }
 }
 
 /// Walks one module's items, collecting imports, types, functions and impls.

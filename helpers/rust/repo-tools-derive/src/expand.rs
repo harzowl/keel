@@ -42,68 +42,70 @@ struct FieldPart {
     default_doc: TokenStream,
 }
 
-/// Emits the hidden TOML struct, the inherent helpers and, for a root, the
-/// command and loaders.
-pub(crate) fn expand(schema: Schema) -> syn::Result<TokenStream> {
-    let name = &schema.name;
-    let file_name = format_ident!("__AgentConfig{}File", name);
-    let parts = schema
-        .fields
-        .iter()
-        .map(field_part)
-        .collect::<syn::Result<Vec<_>>>()?;
-    let file_fields = parts
-        .iter()
-        .filter(|part| !part.file.is_empty())
-        .map(|part| &part.file);
-    let cli = add_args(&parts);
-    let resolve = resolve(&schema, &parts, &file_name);
-    let collect = collect_targets(&parts);
-    let collect_fields = collect_const_fields(&parts);
-    let meta = field_meta(&parts);
-    let accessors = runtime::accessors(&schema);
-    let default = runtime::default_impl(&schema);
-    let sections = parts.iter().filter_map(|part| part.section_meta.as_ref());
-    let default_document = default_document(name, &parts);
-    let root = if schema.prefix.is_some() {
-        Some(root::expand_root(
-            name,
-            &schema,
-            &file_name,
-            &sections.collect::<Vec<_>>(),
-        )?)
-    } else {
-        None
-    };
+impl Schema {
+    /// Emits the hidden TOML struct, the inherent helpers and, for a root, the
+    /// command and loaders.
+    pub(crate) fn expand(self) -> syn::Result<TokenStream> {
+        let name = &self.name;
+        let file_name = format_ident!("__AgentConfig{}File", name);
+        let parts = self
+            .fields
+            .iter()
+            .map(field_part)
+            .collect::<syn::Result<Vec<_>>>()?;
+        let file_fields = parts
+            .iter()
+            .filter(|part| !part.file.is_empty())
+            .map(|part| &part.file);
+        let cli = add_args(&parts);
+        let resolve = resolve(&self, &parts, &file_name);
+        let collect = collect_targets(&parts);
+        let collect_fields = collect_const_fields(&parts);
+        let meta = field_meta(&parts);
+        let accessors = self.accessors();
+        let default = self.default_impl();
+        let sections = parts.iter().filter_map(|part| part.section_meta.as_ref());
+        let default_document = default_document(name, &parts);
+        let root = if self.prefix.is_some() {
+            Some(root::expand_root(
+                name,
+                &self,
+                &file_name,
+                &sections.collect::<Vec<_>>(),
+            )?)
+        } else {
+            None
+        };
 
-    Ok(quote! {
-        #[doc(hidden)]
-        #[derive(Clone, ::repo_tools::config::serde::Deserialize, Default)]
-        #[serde(default, deny_unknown_fields)]
-        pub(crate) struct #file_name {
-            #(#file_fields,)*
-        }
+        Ok(quote! {
+            #[doc(hidden)]
+            #[derive(Clone, ::repo_tools::config::serde::Deserialize, Default)]
+            #[serde(default, deny_unknown_fields)]
+            pub(crate) struct #file_name {
+                #(#file_fields,)*
+            }
 
-        impl #name {
-            #meta
-            #cli
-            #resolve
-            #collect
-            #collect_fields
-        }
+            impl #name {
+                #meta
+                #cli
+                #resolve
+                #collect
+                #collect_fields
+            }
 
-        #accessors
-        #default
-        #default_document
-        #root
-    })
+            #accessors
+            #default
+            #default_document
+            #root
+        })
+    }
 }
 
 /// Splits a field into its generated pieces.
 fn field_part(field: &Field) -> syn::Result<FieldPart> {
     match &field.kind {
         FieldKind::Section { section } => Ok(section_part(field, field.ident.clone(), section)),
-        FieldKind::Leaf { .. } => leaf::leaf_part(field),
+        FieldKind::Leaf { .. } => FieldPart::leaf(field),
     }
 }
 

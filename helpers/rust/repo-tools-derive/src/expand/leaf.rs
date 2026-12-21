@@ -7,8 +7,7 @@ use syn::{Expr, Ident, LitChar, LitStr, Type};
 mod audit;
 mod meta;
 
-use audit::leaf_resolve;
-use meta::{help_text, parser};
+use meta::parser;
 
 use super::FieldPart;
 use crate::model::{DefaultValue, Field, FieldKind, UiAttr, UiFormat, UiKind, UiRange};
@@ -131,37 +130,39 @@ impl Leaf {
     }
 }
 
-/// Builds the pieces for a leaf.
-pub(super) fn leaf_part(field: &Field) -> syn::Result<FieldPart> {
-    let leaf = Leaf::new(field)?;
-    let ident = &leaf.ident;
-    let key = leaf.key.clone();
-    let arg = leaf_arg(&leaf);
-    let resolve = leaf_resolve(&leaf);
-    let target = if leaf.config {
-        quote! { out.push(format!("{path}{}", #key)); }
-    } else {
-        TokenStream::new()
-    };
-    let file = if leaf.config {
-        let inner = &leaf.inner;
+impl FieldPart {
+    /// Builds the pieces for a leaf.
+    pub(super) fn leaf(field: &Field) -> syn::Result<Self> {
+        let leaf = Leaf::new(field)?;
+        let ident = &leaf.ident;
+        let key = leaf.key.clone();
+        let arg = leaf_arg(&leaf);
+        let resolve = leaf.resolve();
+        let target = if leaf.config {
+            quote! { out.push(format!("{path}{}", #key)); }
+        } else {
+            TokenStream::new()
+        };
+        let file = if leaf.config {
+            let inner = &leaf.inner;
 
-        quote!(#ident: Option<#inner>)
-    } else {
-        TokenStream::new()
-    };
+            quote!(#ident: Option<#inner>)
+        } else {
+            TokenStream::new()
+        };
 
-    Ok(FieldPart {
-        file,
-        arg,
-        resolve,
-        value: quote!(#ident),
-        target,
-        collect: TokenStream::new(),
-        meta: Some(meta::leaf_meta(&leaf)),
-        section_meta: None,
-        default_doc: default_doc_for(&leaf),
-    })
+        Ok(Self {
+            file,
+            arg,
+            resolve,
+            value: quote!(#ident),
+            target,
+            collect: TokenStream::new(),
+            meta: Some(leaf.meta()),
+            section_meta: None,
+            default_doc: default_doc_for(&leaf),
+        })
+    }
 }
 
 /// Builds the compiled-default write for this leaf when it belongs in TOML.
@@ -202,7 +203,7 @@ fn visible_arg(leaf: &Leaf) -> TokenStream {
     let key = &leaf.key;
     let long = leaf.long.as_ref().expect("cli implies a long option");
     let value_name = value_name(&leaf.key);
-    let help = LitStr::new(&help_text(leaf), leaf.ident.span());
+    let help = LitStr::new(&leaf.help_text(), leaf.ident.span());
     let parser = parser(&leaf.inner, leaf.value_enum);
     let short = short_assign(leaf.short);
     let env = leaf.env.as_ref().map(|env| {

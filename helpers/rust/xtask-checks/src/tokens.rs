@@ -44,9 +44,11 @@ pub(crate) fn is_crate_root(path: &Path) -> bool {
     is_root_file && in_src
 }
 
-/// Wrapper that keeps the `ident` count used by the duplicate filter.
-pub(crate) fn flat(text: String, line: usize, ident: bool) -> FlatToken {
-    FlatToken { text, line, ident }
+impl FlatToken {
+    /// Builds one flattened token entry for duplicate detection.
+    pub(crate) fn new(text: String, line: usize, ident: bool) -> Self {
+        Self { text, line, ident }
+    }
 }
 
 /// Flattens a token stream, keeping group delimiters and source lines.
@@ -57,13 +59,17 @@ pub(crate) fn flatten(stream: TokenStream, out: &mut Vec<FlatToken>) {
         match token {
             TokenTree::Group(group) => {
                 let text = format!("{:?}", group.delimiter());
-                out.push(flat(text, line, false));
+                out.push(FlatToken::new(text, line, false));
                 flatten(group.stream(), out);
-                out.push(flat("end".to_string(), line, false));
+                out.push(FlatToken::new("end".to_string(), line, false));
             }
-            TokenTree::Ident(ident) => out.push(flat(ident.to_string(), line, true)),
-            TokenTree::Punct(punct) => out.push(flat(punct.as_char().to_string(), line, false)),
-            TokenTree::Literal(literal) => out.push(flat(literal.to_string(), line, false)),
+            TokenTree::Ident(ident) => out.push(FlatToken::new(ident.to_string(), line, true)),
+            TokenTree::Punct(punct) => {
+                out.push(FlatToken::new(punct.as_char().to_string(), line, false))
+            }
+            TokenTree::Literal(literal) => {
+                out.push(FlatToken::new(literal.to_string(), line, false))
+            }
         }
     }
 }

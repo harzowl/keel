@@ -161,12 +161,12 @@ impl Scanner {
             return;
         }
 
-        collect::collect_file(self, path, file);
+        self.collect_file(path, file);
     }
 
     /// Resolves all recorded signatures and returns sorted ownership failures.
     pub(crate) fn finish(self, exempt_prefixes: &[PathBuf]) -> Vec<Failure> {
-        resolve::check_workspace(self, exempt_prefixes)
+        self.check_workspace(exempt_prefixes)
     }
 
     /// Records one local type declaration.
