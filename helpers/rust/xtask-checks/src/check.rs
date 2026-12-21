@@ -155,8 +155,8 @@ impl<'a> Check<'a> {
         }
 
         if !is_test_support(path) {
-            for (line, message) in docs::failures(&parsed) {
-                self.fail(path, line, message);
+            for failure in docs::failures(&parsed) {
+                self.fail(path, failure.line, failure.message);
             }
         }
 
@@ -165,8 +165,8 @@ impl<'a> Check<'a> {
         self.duplicates(path, &text);
         self.parsed_rules(path, &parsed);
 
-        for (line, message) in spacing::failures(&text) {
-            self.fail(path, line, message);
+        for failure in spacing::failures(&text) {
+            self.fail(path, failure.line, failure.message);
         }
     }
 
@@ -206,8 +206,8 @@ impl<'a> Check<'a> {
 
     /// Requires blank lines around a statement-level `match` block.
     fn block_spacing(&mut self, path: &Path, file: &syn::File) {
-        for (line, message) in spacing::statement_failures(file) {
-            self.fail(path, line, message);
+        for failure in spacing::statement_failures(file) {
+            self.fail(path, failure.line, failure.message);
         }
     }
 

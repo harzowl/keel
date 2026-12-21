@@ -14,8 +14,17 @@ use syn::{
     TraitItemType,
 };
 
+/// One missing or restatement-only documentation finding.
+pub(crate) struct DocFailure {
+    /// Line where the undocumented item starts.
+    pub(crate) line: usize,
+
+    /// Human-readable reason the documentation is missing.
+    pub(crate) message: String,
+}
+
 /// Returns the line and description of each item without documentation.
-pub(crate) fn failures(file: &syn::File) -> Vec<(usize, String)> {
+pub(crate) fn failures(file: &syn::File) -> Vec<DocFailure> {
     let mut checker = Checker {
         failures: Vec::new(),
     };
@@ -27,27 +36,29 @@ pub(crate) fn failures(file: &syn::File) -> Vec<(usize, String)> {
 
 /// Walks the syntax tree and records items that lack a `///` comment.
 struct Checker {
-    /// Line and description of each missing comment.
-    failures: Vec<(usize, String)>,
+    /// Findings recorded while visiting items.
+    failures: Vec<DocFailure>,
 }
 
 impl Checker {
     /// Records missing or restatement-only documentation for one named item.
     fn require(&mut self, attrs: &[Attribute], name: &str, span: Span, kind: &str) {
         let Some(text) = doc_text(attrs) else {
-            self.failures
-                .push((span.start().line, format!("{kind} has no documentation")));
+            self.failures.push(DocFailure {
+                line: span.start().line,
+                message: format!("{kind} has no documentation"),
+            });
 
             return;
         };
 
         if restates_name(name, &text) {
-            self.failures.push((
-                span.start().line,
-                format!(
+            self.failures.push(DocFailure {
+                line: span.start().line,
+                message: format!(
                     "{kind} documentation for `{name}` restates the name; add source, range, invariant or behavior"
                 ),
-            ));
+            });
         }
     }
 }
@@ -217,8 +228,10 @@ impl<'ast> Visit<'ast> for Checker {
         if let Some(ident) = &node.ident {
             self.require(&node.attrs, &ident.to_string(), span, "field");
         } else if !has_docs(&node.attrs) {
-            self.failures
-                .push((span.start().line, "field has no documentation".to_string()));
+            self.failures.push(DocFailure {
+                line: span.start().line,
+                message: "field has no documentation".to_string(),
+            });
         }
     }
 

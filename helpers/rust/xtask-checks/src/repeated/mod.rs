@@ -13,7 +13,7 @@ use crate::tokens::has_test_attribute;
 mod event;
 mod value;
 
-use event::{Event, EventKind, Failure, distinct_files, first_event};
+use event::{Event, EventKind, Failure, FieldValue, distinct_files, first_event};
 use value::{constant_value, is_ignored_type, is_test_path, normalized_path};
 
 /// Accumulates repeated-value events across production files.
@@ -224,7 +224,10 @@ impl Collector<'_> {
             };
 
             if let Some(value) = constant_value(&field.expr) {
-                fields.push((ident.to_string(), value));
+                fields.push(FieldValue {
+                    field: ident.to_string(),
+                    value,
+                });
             }
         }
 
@@ -235,7 +238,11 @@ impl Collector<'_> {
         let target = segments.join("::");
         let line = literal.span().start().line;
 
-        fields.sort();
+        fields.sort_by(|left, right| {
+            left.field
+                .cmp(&right.field)
+                .then(left.value.cmp(&right.value))
+        });
 
         self.scanner.events.push(Event {
             target: target.clone(),
@@ -246,10 +253,13 @@ impl Collector<'_> {
             line,
         });
 
-        for (field, value) in fields {
+        for entry in fields {
             self.scanner.events.push(Event {
                 target: target.clone(),
-                kind: EventKind::Field { field, value },
+                kind: EventKind::Field {
+                    field: entry.field,
+                    value: entry.value,
+                },
                 path: self.path.to_path_buf(),
                 line,
             });
