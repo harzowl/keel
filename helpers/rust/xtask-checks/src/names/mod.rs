@@ -76,7 +76,7 @@ impl Scanner {
         match syntax_item {
             syn::Item::Struct(decl) => {
                 self.check(&decl.ident);
-                self.fields(&decl.fields);
+                self.fields(&decl.ident, &decl.fields);
                 self.generics(&decl.generics);
             }
             syn::Item::Enum(decl) => {
@@ -88,13 +88,13 @@ impl Scanner {
                         continue;
                     }
 
-                    self.check(&variant.ident);
-                    self.fields(&variant.fields);
+                    self.check_owned(&variant.ident, &decl.ident);
+                    self.fields(&decl.ident, &variant.fields);
                 }
             }
             syn::Item::Union(decl) => {
                 self.check(&decl.ident);
-                self.fields(&syn::Fields::Named(decl.fields.clone()));
+                self.fields(&decl.ident, &syn::Fields::Named(decl.fields.clone()));
                 self.generics(&decl.generics);
             }
             syn::Item::Trait(decl) => {
@@ -118,11 +118,13 @@ impl Scanner {
                 self.block(&decl.block);
             }
             syn::Item::Impl(decl) => {
+                let owner = owner_ident(&decl.self_ty);
+
                 for inner in &decl.items {
                     if let syn::ImplItem::Fn(method) = inner
                         && !has_test_attribute(&method.attrs)
                     {
-                        self.signature(&method.sig);
+                        self.signature_owned(&method.sig, owner.as_ref());
                         self.block(&method.block);
                     }
                 }
@@ -144,10 +146,10 @@ impl Scanner {
     }
 
     /// Checks every named field of one struct, union or variant payload.
-    fn fields(&mut self, fields: &syn::Fields) {
+    fn fields(&mut self, owner: &syn::Ident, fields: &syn::Fields) {
         for field in fields {
             if let Some(ident) = &field.ident {
-                self.check(ident);
+                self.check_owned(ident, owner);
             }
         }
     }
@@ -165,7 +167,17 @@ impl Scanner {
 
     /// Checks the function name, generic parameters and argument bindings.
     fn signature(&mut self, sig: &syn::Signature) {
-        self.check(&sig.ident);
+        self.signature_owned(sig, None);
+    }
+
+    /// Checks a signature whose method name must not repeat its owner type.
+    fn signature_owned(&mut self, sig: &syn::Signature, owner: Option<&syn::Ident>) {
+        if let Some(owner) = owner {
+            self.check_owned(&sig.ident, owner);
+        } else {
+            self.check(&sig.ident);
+        }
+
         self.generics(&sig.generics);
 
         for function_argument in &sig.inputs {
@@ -213,6 +225,69 @@ impl Scanner {
             });
         }
     }
+
+    /// Checks one member name for repetition of its owner type name.
+    fn check_owned(&mut self, ident: &syn::Ident, owner: &syn::Ident) {
+        self.check(ident);
+
+        let name_words = words(&ident.to_string());
+        let owner_words = words(&owner.to_string());
+
+        if owner_words.is_empty() || name_words.len() <= owner_words.len() {
+            return;
+        }
+
+        if name_words.starts_with(&owner_words) {
+            let suggestion = name_words[owner_words.len()..].join("_");
+
+            self.violations.push(Violation {
+                line: ident.span().start().line,
+                message: format!(
+                    "`{ident}` repeats its owner `{owner}`; drop the owner prefix and name the role, for example `{suggestion}`"
+                ),
+            });
+        }
+    }
+}
+
+/// Returns the last type identifier of an impl self type.
+fn owner_ident(ty: &syn::Type) -> Option<syn::Ident> {
+    let syn::Type::Path(path) = ty else {
+        return None;
+    };
+
+    path.path
+        .segments
+        .last()
+        .map(|segment| segment.ident.clone())
+}
+
+/// Splits a Rust identifier into lowercase words.
+fn words(name: &str) -> Vec<String> {
+    let mut split_words = Vec::new();
+    let mut current = String::new();
+
+    for character in name.chars() {
+        if character == '_' {
+            if !current.is_empty() {
+                split_words.push(std::mem::take(&mut current));
+            }
+
+            continue;
+        }
+
+        if character.is_ascii_uppercase() && !current.is_empty() {
+            split_words.push(std::mem::take(&mut current));
+        }
+
+        current.push(character.to_ascii_lowercase());
+    }
+
+    if !current.is_empty() {
+        split_words.push(current);
+    }
+
+    split_words
 }
 
 /// Collects names bound by patterns in one function body or argument list.
