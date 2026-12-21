@@ -65,7 +65,7 @@ pub struct Config {
     /// Repository-relative path prefixes exempt from builder checks.
     pub builder_exempt_prefixes: Vec<PathBuf>,
 
-    /// Whether struct field budgets, container bags and mixed composition checks run.
+    /// Whether struct field budgets and container bag checks run.
     pub check_struct_size: bool,
 
     /// Maximum fields allowed on one struct or enum variant payload.

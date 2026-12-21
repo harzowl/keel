@@ -6,17 +6,11 @@ use crate::api::{Violation, item_attributes};
 use crate::tokens::has_test_attribute;
 
 /// Placeholder words that are not names by themselves.
-const PLACEHOLDERS: [&str; 20] = [
-    "data",
-    "value",
-    "item",
-    "object",
+const PLACEHOLDERS: [&str; 14] = [
     "thing",
     "stuff",
     "info",
     "result",
-    "output",
-    "input",
     "helper",
     "util",
     "tmp",
@@ -194,18 +188,18 @@ impl Scanner {
         visitor.visit_pat(pat);
     }
 
-    /// Records a numeric-suffix violation and returns whether it fired.
+    /// Records a counter-suffix violation and returns whether it fired.
     fn check_counter(&mut self, ident: &syn::Ident) -> bool {
         let name = ident.to_string();
 
-        if !name.bytes().any(|byte| byte.is_ascii_digit()) {
+        if !has_counter_suffix(&name) {
             return false;
         }
 
         self.violations.push(Violation {
             line: ident.span().start().line,
             message: format!(
-                "{name} uses a numeric suffix; name its domain role or use a semantic ordinal such as `first_row`"
+                "{name} uses a numeric counter suffix; name its domain role or use a semantic ordinal such as `first_row`"
             ),
         });
 
@@ -252,12 +246,19 @@ impl Scanner {
 
         if name_words.starts_with(&owner_words) {
             let suggestion = name_words[owner_words.len()..].join("_");
+            let message = if is_valid_suggestion(&suggestion) {
+                format!(
+                    "`{ident}` repeats its owner `{owner}`; drop the owner prefix and name the role, for example `{suggestion}`"
+                )
+            } else {
+                format!(
+                    "`{ident}` repeats its owner `{owner}`; drop the owner prefix and name the role"
+                )
+            };
 
             self.violations.push(Violation {
                 line: ident.span().start().line,
-                message: format!(
-                    "`{ident}` repeats its owner `{owner}`; drop the owner prefix and name the role, for example `{suggestion}`"
-                ),
+                message,
             });
         }
     }
@@ -301,6 +302,150 @@ fn words(name: &str) -> Vec<String> {
     }
 
     split_words
+}
+
+/// Returns whether a name ends in a counter digit that is not part of a technical token.
+fn has_counter_suffix(name: &str) -> bool {
+    let Some(last) = name.as_bytes().last() else {
+        return false;
+    };
+
+    last.is_ascii_digit() && !is_technical_numeric_name(name)
+}
+
+/// Returns whether a trailing number belongs to a technical identifier.
+fn is_technical_numeric_name(name: &str) -> bool {
+    let has_lowercase = name.bytes().any(|byte| byte.is_ascii_lowercase());
+
+    if !has_lowercase && name.bytes().any(|byte| byte.is_ascii_digit()) {
+        return true;
+    }
+
+    if let Some(codepage) = name.strip_prefix("windows_")
+        && !codepage.is_empty()
+        && codepage.bytes().all(|byte| byte.is_ascii_digit())
+    {
+        return true;
+    }
+
+    technical_tokens(name)
+        .iter()
+        .any(|token| is_technical_token(token))
+}
+
+/// Splits an identifier into lowercase tokens while preserving acronym runs.
+fn technical_tokens(name: &str) -> Vec<String> {
+    let mut tokens = Vec::new();
+    let mut current = String::new();
+    let mut previous_lowercase = false;
+
+    for character in name.chars() {
+        if character == '_' {
+            if !current.is_empty() {
+                tokens.push(std::mem::take(&mut current));
+            }
+
+            previous_lowercase = false;
+            continue;
+        }
+
+        if character.is_ascii_uppercase() && previous_lowercase && !current.is_empty() {
+            tokens.push(std::mem::take(&mut current));
+        }
+
+        previous_lowercase = character.is_ascii_lowercase();
+        current.push(character.to_ascii_lowercase());
+    }
+
+    if !current.is_empty() {
+        tokens.push(current);
+    }
+
+    tokens
+}
+
+/// Returns whether one token names a technical width, version, format or codec.
+fn is_technical_token(token: &str) -> bool {
+    matches!(
+        token,
+        "u8" | "u16"
+            | "u32"
+            | "u64"
+            | "u128"
+            | "i8"
+            | "i16"
+            | "i32"
+            | "i64"
+            | "i128"
+            | "f32"
+            | "f64"
+            | "mp3"
+            | "id3"
+            | "ps3"
+            | "win32"
+    ) || [
+        "v", "dxt", "ati", "rgb", "rgba", "vec", "f", "function", "unused",
+    ]
+    .into_iter()
+    .any(|prefix| numeric_after(token, prefix))
+        || token.split_once('x').is_some_and(|(width, height)| {
+            !width.is_empty()
+                && !height.is_empty()
+                && width.bytes().all(|byte| byte.is_ascii_digit())
+                && height.bytes().all(|byte| byte.is_ascii_digit())
+        })
+}
+
+/// Returns whether a token is a prefix followed by digits only.
+fn numeric_after(token: &str, prefix: &str) -> bool {
+    token
+        .strip_prefix(prefix)
+        .is_some_and(|rest| !rest.is_empty() && rest.bytes().all(|byte| byte.is_ascii_digit()))
+}
+
+/// Returns whether an owner-prefix suggestion is a usable descriptive name.
+fn is_valid_suggestion(suggestion: &str) -> bool {
+    !suggestion.is_empty()
+        && !PLACEHOLDERS.contains(&suggestion)
+        && !matches!(
+            suggestion,
+            "as" | "async"
+                | "await"
+                | "break"
+                | "const"
+                | "continue"
+                | "crate"
+                | "dyn"
+                | "else"
+                | "enum"
+                | "extern"
+                | "false"
+                | "fn"
+                | "for"
+                | "if"
+                | "impl"
+                | "in"
+                | "let"
+                | "loop"
+                | "match"
+                | "mod"
+                | "move"
+                | "mut"
+                | "pub"
+                | "ref"
+                | "return"
+                | "self"
+                | "static"
+                | "struct"
+                | "super"
+                | "trait"
+                | "true"
+                | "type"
+                | "unsafe"
+                | "use"
+                | "where"
+                | "while"
+        )
 }
 
 /// Collects names bound by patterns in one function body or argument list.

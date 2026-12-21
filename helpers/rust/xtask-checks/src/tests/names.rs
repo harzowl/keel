@@ -1,7 +1,7 @@
 #[test]
 fn naming_rules_reject_counters_and_placeholders() {
     let file: syn::File = syn::parse_str(
-        "pub struct StructName1 { pub value: u8, pub primary_weapon: u8 }\npub fn first() {}\npub fn primary() {}\npub fn load_mission(first: u8) { let item = first + 1; let row1 = item; }\n",
+        "pub struct StructName1 { pub thing: u8, pub value: u8, pub data: u8, pub item: u8, pub object: u8, pub input: u8, pub output: u8, pub primary_weapon: u8 }\npub fn first() {}\npub fn primary() {}\npub fn read_u16_be() {}\npub fn load_mission(first: u8) { let item = first + 1; let row1 = item; }\n",
     )
     .expect("parse");
     let mut scanner = crate::names::Scanner::new();
@@ -17,43 +17,50 @@ fn naming_rules_reject_counters_and_placeholders() {
     assert!(
         messages
             .iter()
-            .any(|message| message.contains("StructName1 uses a numeric suffix"))
+            .any(|message| message.contains("StructName1 uses a numeric counter suffix"))
     );
     assert!(
         messages
             .iter()
-            .any(|message| message.contains("`value` is a placeholder"))
-    );
-    assert!(
-        !messages
-            .iter()
-            .any(|message| message.contains("`primary` is a placeholder"))
-    );
-    assert!(
-        !messages
-            .iter()
-            .any(|message| message.contains("`first` is a placeholder"))
+            .any(|message| message.contains("`thing` is a placeholder"))
     );
     assert!(
         messages
             .iter()
-            .any(|message| message.contains("row1 uses a numeric suffix"))
+            .any(|message| message.contains("row1 uses a numeric counter suffix"))
     );
-    assert!(
-        !messages
-            .iter()
-            .any(|message| message.contains("`item` is a placeholder"))
-    );
-    assert!(
-        !messages
-            .iter()
-            .any(|message| message.contains("primary_weapon"))
-    );
-    assert!(
-        !messages
-            .iter()
-            .any(|message| message.contains("load_mission"))
-    );
+
+    for allowed in [
+        "`value` is a placeholder",
+        "`data` is a placeholder",
+        "`item` is a placeholder",
+        "`object` is a placeholder",
+        "`input` is a placeholder",
+        "`output` is a placeholder",
+        "`primary` is a placeholder",
+        "`first` is a placeholder",
+        "primary_weapon",
+        "load_mission",
+        "read_u16_be",
+    ] {
+        assert!(
+            !messages.iter().any(|message| message.contains(allowed)),
+            "unexpected {allowed}: {messages:?}"
+        );
+    }
+}
+
+#[test]
+fn naming_rules_allow_technical_numeric_tokens() {
+    let file: syn::File = syn::parse_str(
+        "pub const NAM0: u8 = 1;\npub const Dxt1: u8 = 1;\npub const TEXTURES2: u8 = 1;\npub fn decode_v1() {}\npub fn windows_1252() {}\npub fn from_rgba8() {}\npub fn insert_vec2_attribute() {}\npub fn inverse_upper_3x3() {}\n",
+    )
+    .expect("parse");
+    let mut scanner = crate::names::Scanner::new();
+
+    scanner.scan(&file);
+
+    assert!(scanner.finish().is_empty());
 }
 
 #[test]
@@ -84,4 +91,25 @@ fn naming_rules_reject_owner_prefixed_members() {
             .any(|message| message.contains("resource_archive_error_message"))
     );
     assert_eq!(messages.len(), 2, "{messages:?}");
+
+    let keyword = syn::parse_str::<syn::File>(
+        "pub struct Shader { shader_type: u8 }\nimpl Shader { pub fn runtime() {} }\n",
+    )
+    .expect("parse");
+    let mut keyword_checker = crate::names::Scanner::new();
+
+    keyword_checker.scan(&keyword);
+
+    let keyword_messages: Vec<String> = keyword_checker
+        .finish()
+        .into_iter()
+        .map(|finding| finding.message)
+        .collect();
+
+    assert!(
+        keyword_messages
+            .iter()
+            .any(|message| message.contains("shader_type")
+                && !message.contains("for example `type`"))
+    );
 }
