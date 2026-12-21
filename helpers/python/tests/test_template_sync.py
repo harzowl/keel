@@ -3,10 +3,12 @@
 
 from __future__ import annotations
 
+import os
 import subprocess
 import sys
 import tempfile
 import unittest
+import unittest.mock
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -145,6 +147,21 @@ class TemplateSyncTests(unittest.TestCase):
             encoding="utf-8",
         )
         commit(self.consumer, "initial")
+
+    def test_sync_ignores_inherited_git_hook_environment(self) -> None:
+        git_dir = self.consumer / ".git"
+
+        with unittest.mock.patch.dict(
+            os.environ,
+            {
+                "GIT_DIR": str(git_dir),
+                "GIT_WORK_TREE": str(self.consumer),
+                "GIT_INDEX_FILE": str(git_dir / "index"),
+            },
+        ):
+            result = template_sync.sync_repository(self.kit, self.consumer, check=True)
+
+        self.assertIn("tools/check.sh", result.drift)
 
     def test_sync_creates_updates_keeps_and_refreshes_agents(self) -> None:
         result = template_sync.sync_repository(self.kit, self.consumer)
