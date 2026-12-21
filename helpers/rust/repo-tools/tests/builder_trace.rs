@@ -31,10 +31,13 @@ struct Paths {
 fn builder_initializes_trace_and_flushes_assignments_after_init() {
     let logs = tempfile::tempdir().expect("logs");
     let log_dir = logs.path().join("nested/logs");
-    let options = TraceOptions::new("builder-app", &log_dir)
-        .with_console(false)
-        .with_default_filter("info")
-        .with_trace_filter("debug");
+    let options = TraceOptions::builder()
+        .program_name("builder-app")
+        .log_dir(log_dir.clone())
+        .console(false)
+        .default_filter("info")
+        .trace_filter("debug")
+        .build();
     let loaded = Settings::builder()
         .args(["app", "--set", "paths.data_dir=/from-set"])
         .write_default_config(false)

@@ -8,6 +8,7 @@ repository = "https://github.com/harzowl/repo-kit"
 description = "Shared configuration and trace runtime crates."
 
 [dependencies]
+bon = "3.11.0"
 clap = { version = "4.5", features = ["derive", "env", "string"] }
 etcetera = "0.11"
 repo-tools-derive = { version = "0.1.0", path = "../repo-tools-derive" }
