@@ -201,20 +201,31 @@ impl Scanner {
         visitor.visit_pat(pat);
     }
 
-    /// Records a violation when one identifier is a placeholder or has a counter.
-    fn check(&mut self, ident: &syn::Ident) {
+    /// Records a numeric-suffix violation and returns whether it fired.
+    fn check_counter(&mut self, ident: &syn::Ident) -> bool {
         let name = ident.to_string();
 
-        if name.bytes().any(|byte| byte.is_ascii_digit()) {
-            self.violations.push(Violation {
-                line: ident.span().start().line,
-                message: format!(
-                    "{name} uses a numeric suffix; name its domain role or use a qualified semantic ordinal (discouraged)"
-                ),
-            });
+        if !name.bytes().any(|byte| byte.is_ascii_digit()) {
+            return false;
+        }
 
+        self.violations.push(Violation {
+            line: ident.span().start().line,
+            message: format!(
+                "{name} uses a numeric suffix; name its domain role or use a qualified semantic ordinal (discouraged)"
+            ),
+        });
+
+        true
+    }
+
+    /// Records a violation when one identifier is a placeholder or has a counter.
+    fn check(&mut self, ident: &syn::Ident) {
+        if self.check_counter(ident) {
             return;
         }
+
+        let name = ident.to_string();
 
         if PLACEHOLDERS.contains(&name.as_str()) {
             self.violations.push(Violation {
@@ -224,6 +235,15 @@ impl Scanner {
                 ),
             });
         }
+    }
+
+    /// Records a violation when one local binding has a numeric suffix.
+    ///
+    /// Placeholder and ordinal words such as `value`, `item` or `first` are
+    /// allowed inside a function body because the local expression supplies
+    /// their context.
+    fn check_local(&mut self, ident: &syn::Ident) {
+        self.check_counter(ident);
     }
 
     /// Checks one member name for repetition of its owner type name.
@@ -299,7 +319,7 @@ struct BoundNames<'a> {
 impl<'ast> Visit<'ast> for BoundNames<'_> {
     fn visit_pat_ident(&mut self, pat: &'ast syn::PatIdent) {
         if pat.ident != "_" {
-            self.scanner.check(&pat.ident);
+            self.scanner.check_local(&pat.ident);
         }
 
         visit::visit_pat_ident(self, pat);

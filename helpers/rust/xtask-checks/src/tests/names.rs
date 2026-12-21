@@ -1,7 +1,7 @@
 #[test]
 fn naming_rules_reject_counters_placeholders_and_bare_ordinals() {
     let file: syn::File = syn::parse_str(
-        "pub struct StructName1 { pub value: u8, pub primary_weapon: u8 }\npub fn primary() {}\npub fn load_mission() { let item = 1; }\n",
+        "pub struct StructName1 { pub value: u8, pub primary_weapon: u8 }\npub fn primary() {}\npub fn load_mission(first: u8) { let item = first + 1; let row1 = item; }\n",
     )
     .expect("parse");
     let mut scanner = crate::names::Scanner::new();
@@ -32,7 +32,17 @@ fn naming_rules_reject_counters_placeholders_and_bare_ordinals() {
     assert!(
         messages
             .iter()
+            .any(|message| message.contains("row1 uses a numeric suffix"))
+    );
+    assert!(
+        !messages
+            .iter()
             .any(|message| message.contains("`item` is a placeholder"))
+    );
+    assert!(
+        !messages
+            .iter()
+            .any(|message| message.contains("`first` is a placeholder"))
     );
     assert!(
         !messages
