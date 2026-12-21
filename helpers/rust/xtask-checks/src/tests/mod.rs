@@ -3,6 +3,7 @@ use std::path::PathBuf;
 use super::*;
 
 mod builders;
+mod builders_conditional;
 mod ownership;
 mod ownership_resolution;
 mod ownership_support;

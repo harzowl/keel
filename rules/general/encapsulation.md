@@ -2,7 +2,7 @@
 
 ## Public construction and defaults use a builder
 
-Public library construction with two or more inputs exposes a builder as its public API instead of positional constructors and hand-written consuming-`self` chains. Required inputs stay required and are enforced at compile time. Optional tuning comes from an owning policy type whose `Default` holds the owner's defaults. Callers set only deliberate overrides and never import or repeat the owner's default constants. Raw constructors that accept tuning parameters stay private or crate-private.
+Public library construction with two or more inputs exposes a builder as its public API instead of positional constructors and hand-written consuming-`self` chains. Required inputs stay required and are enforced at compile time. A required nullable `Option<T>` input uses `#[builder(required)]` so its setter accepts the `Option` directly; genuinely optional members use `maybe_<field>` or bon's conditional-building patterns instead of branching around a setter before `build()`. Optional tuning comes from an owning policy type whose `Default` holds the owner's defaults. Callers set only deliberate overrides and never import or repeat the owner's default constants. Raw constructors that accept tuning parameters stay private or crate-private.
 
 Bounded services, workers and queues follow the same construction rule.
 

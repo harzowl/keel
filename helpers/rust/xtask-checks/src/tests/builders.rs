@@ -4,7 +4,7 @@ use crate::Config;
 use crate::builders::{Failure, Scanner};
 
 /// Scans synthetic files with the default builder policy and rendered failures.
-fn scan(files: &[(&str, &str)]) -> Vec<String> {
+pub(super) fn scan(files: &[(&str, &str)]) -> Vec<String> {
     scan_with(files, &[])
 }
 
@@ -36,7 +36,7 @@ fn render(failure: Failure) -> String {
 }
 
 /// Asserts that at least one failure contains the expected text.
-fn assert_contains(failures: &[String], needle: &str) {
+pub(super) fn assert_contains(failures: &[String], needle: &str) {
     assert!(
         failures.iter().any(|failure| failure.contains(needle)),
         "missing {needle:?} in {failures:?}"
