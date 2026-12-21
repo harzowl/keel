@@ -3,6 +3,8 @@
 
 from __future__ import annotations
 
+import contextlib
+import io
 import sys
 import tempfile
 import unittest
@@ -10,7 +12,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from directory_layout import Config, find_failures, load_config
+from directory_layout import Config, find_failures, find_warnings, load_config, main
 
 
 def write_sources(directory: Path, names: list[str]) -> None:
@@ -36,20 +38,44 @@ def letter_names(
 class DirectoryBudgetTest(unittest.TestCase):
     """Check direct source file budget enforcement."""
 
-    def test_over_budget_directory_fails(self) -> None:
+    def test_over_budget_directory_warns(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             files = letter_names("module", 13)
 
             write_sources(root / "src", files)
 
-            failures = find_failures(root, Config(budget=12, roots=("src",)))
+            config = Config(budget=12, roots=("src",))
 
-            self.assertEqual(len(failures), 1)
+            self.assertEqual(find_failures(root, config), [])
+
+            warnings = find_warnings(root, config)
+
+            self.assertEqual(len(warnings), 1)
             self.assertEqual(
-                failures[0].render(),
-                "src: 13 source files (limit 12); split by subsystem/domain",
+                warnings[0].render(),
+                "src: warning: 13 source files exceed recommended limit 12; consider splitting by subsystem/domain",
             )
+
+    def test_main_reports_budget_warning_and_exits_zero(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            files = letter_names("module", 13)
+
+            write_sources(root / "src", files)
+            (root / "directory_layout.toml").write_text(
+                '[layout]\nbudget = 12\nroots = ["src"]\n',
+                encoding="utf-8",
+            )
+
+            stderr = io.StringIO()
+
+            with contextlib.redirect_stderr(stderr):
+                code = main(["--root", str(root)])
+
+            self.assertEqual(code, 0)
+            self.assertIn("warning:", stderr.getvalue())
+            self.assertIn("recommended limit 12", stderr.getvalue())
 
     def test_under_budget_directory_passes(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
@@ -58,10 +84,10 @@ class DirectoryBudgetTest(unittest.TestCase):
 
             write_sources(root / "src", files)
 
-            self.assertEqual(
-                find_failures(root, Config(budget=12, roots=("src",))),
-                [],
-            )
+            config = Config(budget=12, roots=("src",))
+
+            self.assertEqual(find_failures(root, config), [])
+            self.assertEqual(find_warnings(root, config), [])
 
     def test_subdirectory_relieves_parent_directory(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
@@ -101,10 +127,14 @@ class DirectoryBudgetTest(unittest.TestCase):
 
             write_sources(root / "src" / "nested", ["extra.rs"])
 
-            failures = find_failures(root, Config(budget=12, roots=("src",)))
+            config = Config(budget=12, roots=("src",))
 
-            self.assertEqual(len(failures), 1)
-            self.assertEqual(failures[0].path, "src/nested")
+            self.assertEqual(find_failures(root, config), [])
+
+            warnings = find_warnings(root, config)
+
+            self.assertEqual(len(warnings), 1)
+            self.assertEqual(warnings[0].path, "src/nested")
 
     def test_mixed_extensions_count_together(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
@@ -117,10 +147,14 @@ class DirectoryBudgetTest(unittest.TestCase):
             )
             write_sources(root / "src", ["notes.md"])
 
-            failures = find_failures(root, Config(budget=12, roots=("src",)))
+            config = Config(budget=12, roots=("src",))
 
-            self.assertEqual(len(failures), 1)
-            self.assertIn("13 source files", failures[0].message)
+            self.assertEqual(find_failures(root, config), [])
+
+            warnings = find_warnings(root, config)
+
+            self.assertEqual(len(warnings), 1)
+            self.assertIn("13 source files", warnings[0].message)
 
     def test_ignored_build_and_vcs_directories_are_skipped(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
@@ -207,6 +241,7 @@ class ExemptionAndOrderTest(unittest.TestCase):
             )
 
             self.assertEqual(find_failures(root, config), [])
+            self.assertEqual(find_warnings(root, config), [])
 
     def test_config_loading_reads_budget_roots_extensions_and_exemptions(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
@@ -229,7 +264,7 @@ class ExemptionAndOrderTest(unittest.TestCase):
             self.assertEqual(config.roots, ("code",))
             self.assertEqual(config.exemptions, ("code/generated/**",))
 
-    def test_failures_are_sorted_by_path(self) -> None:
+    def test_warnings_are_sorted_by_path(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             names = letter_names("file", 13)
@@ -238,13 +273,13 @@ class ExemptionAndOrderTest(unittest.TestCase):
             write_sources(root / "alpha", names)
             write_sources(root / "middle", names)
 
-            failures = find_failures(
+            warnings = find_warnings(
                 root,
                 Config(budget=12, roots=("zeta", "middle", "alpha")),
             )
 
             self.assertEqual(
-                [failure.path for failure in failures],
+                [warning.path for warning in warnings],
                 ["alpha", "middle", "zeta"],
             )
 
