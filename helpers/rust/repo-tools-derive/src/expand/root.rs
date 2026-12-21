@@ -80,6 +80,7 @@ fn command_fn(env_prefix: &LitStr, app: &LitStr) -> TokenStream {
         #[must_use]
         pub fn command() -> ::repo_tools::config::clap::Command {
             let mut command = ::repo_tools::config::clap::Command::new(#app)
+                .version(env!("CARGO_PKG_VERSION"))
                 .color(::repo_tools::config::clap::ColorChoice::Auto);
             command = Self::add_args(command, "", #env_prefix);
             command
