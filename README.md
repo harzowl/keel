@@ -72,7 +72,7 @@ let _guards = loaded.guards;
 
 Keep `_guards` alive until shutdown so the daily log writer and optional trace report flush on drop.
 
-- **Default config file:** when the loader falls back to the default path and the file is missing, it writes the documented compiled defaults atomically, creating parent directories and never overwriting an existing file. Explicit `--config` paths and opt-out callers keep the old behavior.
+- **Default config file:** when the loader falls back to the default path, it creates a missing file from the current resolved settings and adds missing settings to an existing file with their current values. Existing settings, comments and formatting stay untouched. Explicit `--config` paths and opt-out callers are never rewritten.
 - **Audit trail:** every resolved setting records its dotted key, value and source: dedicated option, `--set`, environment variable, TOML path, compiled default, dynamic builder assignment or default-file creation. `#[config(secret)]` redacts the value while keeping the key and source. Records are held on `Loaded::audit` and flushed once trace initialization completes.
 - **Trace runtime:** `repo_tools::trace` installs the panic hook, console mirror and always-on daily file logging plus the optional Chrome Trace Event Format report, target-group filter, guard lifetime and `FrameTimer`. Daily files are named `<program>-<UTC date>.log` (for example `example-2026-12-20.log`) and rotate on the UTC date boundary; default trace reports include the same UTC date and record microsecond timestamps.
 

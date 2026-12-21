@@ -36,7 +36,7 @@ pub enum AssignmentSource {
     /// Dynamic assignment from the configuration builder.
     Dynamic,
 
-    /// Default config file generation or inspection.
+    /// Default config file creation, update or inspection.
     DefaultConfigFile {
         /// Path written or inspected.
         path: PathBuf,

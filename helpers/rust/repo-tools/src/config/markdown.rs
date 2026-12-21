@@ -40,7 +40,7 @@ fn render_markdown_header(out: &mut String, title: &str, prefix: &str, file: &st
     let _ = writeln!(out);
     let _ = writeln!(
         out,
-        "{title} reads its settings from `{file}` in the platform config directory.\nThe default is `<config-dir>/{app}/{file}`; a missing default file is created from the compiled defaults.\nThe schema rejects unknown keys by dotted path."
+        "{title} reads its settings from `{file}` in the platform config directory.\nThe default is `<config-dir>/{app}/{file}`; a missing default file is created from the current settings, and missing settings are added to an existing default file without replacing existing values.\nThe schema rejects unknown keys by dotted path."
     );
     let _ = writeln!(out);
     let _ = writeln!(out, "## Precedence");
