@@ -1,4 +1,4 @@
-//! Detect conditional builder setters that should use bon's `maybe_` setter.
+//! Detect conditional builder setters that should use bon's optional-member features.
 
 use std::path::Path;
 
