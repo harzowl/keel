@@ -33,6 +33,7 @@ cargo run --quiet --manifest-path "$rust_manifest" -- check \
     --root helpers/rust/xtask-checks/src \
     --root helpers/rust/repo-tools/src \
     --root helpers/rust/repo-tools-derive/src \
+    --cli-args-exempt helpers/rust/repo-tools/src/config \
     --layout-root helpers \
     --layout-root bootstrap \
     --layout-root ci
