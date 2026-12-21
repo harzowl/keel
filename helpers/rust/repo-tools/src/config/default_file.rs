@@ -8,6 +8,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use serde::Serialize;
 use toml::{Table, Value};
+use toml_edit::{DocumentMut, Item, TableLike, Value as EditValue};
 
 use super::meta::join_section_path;
 use super::{ConfigError, SectionMeta};
@@ -40,38 +41,169 @@ pub fn default_document<T: DefaultDocument>(value: &T) -> Value {
 }
 
 impl DefaultConfigWrite {
-    /// Writes the compiled defaults to a missing default config file.
+    /// Creates a missing default config file or adds missing settings to it.
     ///
-    /// Returns `created = false` without modifying an existing file, and
-    /// writes atomically so an interrupted write leaves no partial file.
-    pub(super) fn write(
+    /// Existing keys, values, comments and ordering stay untouched. Missing
+    /// schema settings are filled from `current`. Returns `None` when the file
+    /// already contains every configured setting, and writes atomically so an
+    /// interrupted write leaves no partial file.
+    pub(super) fn write_missing(
         path: &Path,
+        existing: Option<&str>,
         sections: &[SectionMeta],
-        defaults: &Value,
-    ) -> Result<Self, ConfigError> {
-        if path.exists() {
-            return Ok(Self {
-                path: path.to_path_buf(),
-                created: false,
-            });
+        current: &Value,
+    ) -> Result<Option<Self>, ConfigError> {
+        match existing {
+            None => {
+                if path.exists() {
+                    return Ok(None);
+                }
+
+                let text = render_default_config(sections, current);
+
+                atomic_write(path, text.as_bytes())?;
+
+                Ok(Some(Self {
+                    path: path.to_path_buf(),
+                    created: true,
+                }))
+            }
+            Some(text) => {
+                let Some(updated) = merge_missing_config(path, text, sections, current)? else {
+                    return Ok(None);
+                };
+
+                atomic_replace(path, updated.as_bytes())?;
+
+                Ok(Some(Self {
+                    path: path.to_path_buf(),
+                    created: false,
+                }))
+            }
         }
-
-        let text = render_default_config(sections, defaults);
-
-        atomic_write(path, text.as_bytes())?;
-
-        Ok(Self {
-            path: path.to_path_buf(),
-            created: true,
-        })
     }
 }
 
-/// Renders schema comments and compiled defaults into TOML text.
+/// Adds missing schema settings to an existing TOML document.
+fn merge_missing_config(
+    path: &Path,
+    existing: &str,
+    sections: &[SectionMeta],
+    current: &Value,
+) -> Result<Option<String>, ConfigError> {
+    let mut document = existing
+        .parse::<DocumentMut>()
+        .map_err(|source| ConfigError::Update {
+            path: path.to_path_buf(),
+            source: Box::new(source),
+        })?;
+    let Some(current) = current.as_table() else {
+        return Ok(None);
+    };
+    let mut changed = false;
+
+    merge_sections(document.as_table_mut(), sections, current, &mut changed);
+
+    if !changed {
+        return Ok(None);
+    }
+
+    Ok(Some(document.to_string()))
+}
+
+/// Adds missing leaf settings and nested sections under one parent table.
+fn merge_sections(
+    table: &mut dyn TableLike,
+    sections: &[SectionMeta],
+    current: &Table,
+    changed: &mut bool,
+) {
+    for section in sections {
+        let Some(section_current) = current.get(section.key).and_then(Value::as_table) else {
+            continue;
+        };
+
+        if table.contains_key(section.key) {
+            if let Some(section_table) =
+                table.get_mut(section.key).and_then(Item::as_table_like_mut)
+            {
+                merge_section(section_table, section, section_current, changed);
+            }
+
+            continue;
+        }
+
+        let mut section_table = toml_edit::Table::new();
+
+        merge_section(&mut section_table, section, section_current, changed);
+
+        if !section_table.is_empty() {
+            table.insert(section.key, Item::Table(section_table));
+            *changed = true;
+        }
+    }
+}
+
+/// Adds missing leaf settings and nested sections inside one section table.
+fn merge_section(
+    table: &mut dyn TableLike,
+    section: &SectionMeta,
+    current: &Table,
+    changed: &mut bool,
+) {
+    for field in section.fields {
+        if !field.behavior.config {
+            continue;
+        }
+
+        let Some(value) = current.get(field.binding.key) else {
+            continue;
+        };
+
+        if table.contains_key(field.binding.key) {
+            continue;
+        }
+
+        table.insert(field.binding.key, Item::Value(edit_value(value)));
+        *changed = true;
+    }
+
+    merge_sections(table, section.children, current, changed);
+}
+
+/// Converts one parsed TOML value into an editable TOML value.
+fn edit_value(value: &Value) -> EditValue {
+    match value {
+        Value::String(text) => EditValue::from(text.clone()),
+        Value::Integer(number) => EditValue::from(*number),
+        Value::Float(number) => EditValue::from(*number),
+        Value::Boolean(flag) => EditValue::from(*flag),
+        Value::Datetime(datetime) => EditValue::from(*datetime),
+        Value::Array(values) => {
+            let mut array = toml_edit::Array::new();
+
+            for item in values {
+                array.push(edit_value(item));
+            }
+
+            EditValue::Array(array)
+        }
+        Value::Table(table) => {
+            let mut inline = toml_edit::InlineTable::new();
+
+            for (key, item) in table {
+                inline.insert(key, edit_value(item));
+            }
+
+            EditValue::InlineTable(inline)
+        }
+    }
+}
+
+/// Renders schema comments and current settings into TOML text.
 #[must_use]
 pub fn render_default_config(sections: &[SectionMeta], defaults: &Value) -> String {
-    let mut out =
-        String::from("# Default configuration generated from the compiled schema defaults.\n");
+    let mut out = String::from("# Default configuration generated from the current settings.\n");
     let root = defaults.as_table();
 
     for section in sections {
@@ -198,20 +330,63 @@ fn quote_toml_string(value: &str) -> String {
     out
 }
 
-/// Writes bytes to a sibling temporary file and renames it into place.
-fn atomic_write(path: &Path, bytes: &[u8]) -> Result<(), ConfigError> {
+/// Writes bytes to a sibling temporary file and returns its path.
+fn write_sibling_temp(path: &Path, bytes: &[u8]) -> Result<PathBuf, ConfigError> {
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent).map_err(|source| write_error(path, source))?;
     }
 
     let temp = temp_path(path);
-    let result = atomic_write_with(path, &temp, |file| file.write_all(bytes));
+    let result = write_temp_file(path, &temp, |file| file.write_all(bytes));
 
-    if result.is_err() {
+    if let Err(error) = result {
         let _ = fs::remove_file(&temp);
+
+        return Err(error);
     }
 
-    result
+    Ok(temp)
+}
+
+/// Writes bytes to a missing destination file without replacing an existing one.
+fn atomic_write(path: &Path, bytes: &[u8]) -> Result<(), ConfigError> {
+    let temp = write_sibling_temp(path, bytes)?;
+
+    if path.exists() {
+        let _ = fs::remove_file(&temp);
+
+        return Ok(());
+    }
+
+    remove_temp_on_error(path, &temp, fs::rename(&temp, path))
+}
+
+/// Writes bytes atomically over an existing destination file.
+fn atomic_replace(path: &Path, bytes: &[u8]) -> Result<(), ConfigError> {
+    let temp = write_sibling_temp(path, bytes)?;
+
+    if let Ok(metadata) = fs::metadata(path)
+        && let Err(source) = fs::set_permissions(&temp, metadata.permissions())
+    {
+        let _ = fs::remove_file(&temp);
+
+        return Err(write_error(path, source));
+    }
+
+    remove_temp_on_error(path, &temp, fs::rename(&temp, path))
+}
+
+/// Removes the temporary sibling when renaming into place fails.
+fn remove_temp_on_error(
+    path: &Path,
+    temp: &Path,
+    result: std::io::Result<()>,
+) -> Result<(), ConfigError> {
+    result.map_err(|source| {
+        let _ = fs::remove_file(temp);
+
+        write_error(path, source)
+    })
 }
 
 /// Returns a unique sibling temporary path in the destination directory.
@@ -240,6 +415,7 @@ fn write_error(path: &Path, source: std::io::Error) -> ConfigError {
 }
 
 /// Writes through a temporary file and renames it into the final path.
+#[cfg(test)]
 pub(super) fn atomic_write_with(
     destination: &Path,
     temporary: &Path,
@@ -282,7 +458,7 @@ where
     Ok(())
 }
 
-/// Settings types that can describe their compiled defaults as a TOML table.
+/// Settings types that can describe their current values as a TOML table.
 pub trait DefaultDocument {
     /// Adds this settings value's config fields to `table`.
     fn write_default_document(&self, table: &mut Table);

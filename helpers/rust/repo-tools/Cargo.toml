@@ -17,6 +17,7 @@ strsim = "0.11"
 thiserror = "2.0.21"
 time = "0.3"
 toml = "0.8"
+toml_edit = "0.22"
 tracing = "0.1"
 tracing-appender = "0.2"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
