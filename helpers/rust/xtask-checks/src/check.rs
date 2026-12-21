@@ -324,8 +324,19 @@ impl<'a> Check<'a> {
                 .scalability_exempt_prefixes
                 .iter()
                 .any(|prefix| path.starts_with(prefix));
+        let cli_args_test_support = test_support
+            || self
+                .context
+                .config
+                .cli_args_exempt_prefixes
+                .iter()
+                .any(|prefix| path.starts_with(prefix));
         let mut scalability = scalability::Scanner::new();
-        scalability.scan(parsed, scalability_test_support);
+        scalability.scan_with_options(
+            parsed,
+            !scalability_test_support,
+            self.context.config.check_cli_args && !cli_args_test_support,
+        );
 
         for violation in scalability.finish() {
             self.fail(path, violation.line, violation.message);

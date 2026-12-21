@@ -23,6 +23,7 @@ pub mod xtask;
 mod tests;
 
 pub use check::CheckReport;
+pub use clap;
 pub use config::{
     Config, RestrictedDependencyRule, WorkspaceBaselineConfig, WorkspaceConfig,
     WorkspaceDependencyAction, WorkspaceDependencyConfig, WorkspaceDependencyKind,
