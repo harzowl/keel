@@ -215,9 +215,7 @@ def is_binary(data: bytes) -> bool:
 def is_allowlisted(relative: str, config: Config) -> bool:
     """Return whether a path matches one reviewed allowlist entry."""
 
-    return any(
-        fnmatch.fnmatchcase(relative, entry.path) for entry in config.allowlist
-    )
+    return any(fnmatch.fnmatchcase(relative, entry.path) for entry in config.allowlist)
 
 
 def check_file(relative: str, data: bytes, config: Config) -> Failure | None:

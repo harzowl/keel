@@ -138,7 +138,9 @@ class ArtifactPolicyTests(unittest.TestCase):
             self.assertIn("tools/magic", paths)
             self.assertEqual(len(paths), 2)
 
-    def test_binary_detection_covers_nul_invalid_utf8_and_executable_magic(self) -> None:
+    def test_binary_detection_covers_nul_invalid_utf8_and_executable_magic(
+        self,
+    ) -> None:
         self.assertTrue(is_binary(b"\x00plain"))
         self.assertTrue(is_binary(b"\xff\xfe"))
         self.assertTrue(is_binary(b"\x7fELFrest"))
@@ -272,7 +274,9 @@ class ArtifactPolicyTests(unittest.TestCase):
                 code = main(["--root", str(root), "--config", "artifact_policy.toml"])
 
             self.assertEqual(code, 1)
-            self.assertIn("save.sav: uses forbidden extension '.sav'", failure_output.getvalue())
+            self.assertIn(
+                "save.sav: uses forbidden extension '.sav'", failure_output.getvalue()
+            )
             self.assertIn("artifact_policy: 1 finding(s)", failure_output.getvalue())
 
             (root / "artifact_policy.toml").unlink()
@@ -283,7 +287,9 @@ class ArtifactPolicyTests(unittest.TestCase):
                 code = main(["--root", str(root), "--config", "artifact_policy.toml"])
 
             self.assertEqual(code, 2)
-            self.assertIn("missing artifact policy configuration", error_output.getvalue())
+            self.assertIn(
+                "missing artifact policy configuration", error_output.getvalue()
+            )
 
 
 if __name__ == "__main__":
