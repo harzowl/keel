@@ -96,6 +96,28 @@ def write_manifest(root: Path, manifest: Manifest) -> None:
     (root / MANIFEST_NAME).write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
+_GIT_ENVIRONMENT_KEYS = (
+    "GIT_DIR",
+    "GIT_WORK_TREE",
+    "GIT_INDEX_FILE",
+    "GIT_COMMON_DIR",
+    "GIT_PREFIX",
+    "GIT_OBJECT_DIRECTORY",
+    "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+)
+
+
+def _git_environment() -> dict[str, str]:
+    """Return a clean environment for git commands outside hook context."""
+
+    environment = os.environ.copy()
+
+    for key in _GIT_ENVIRONMENT_KEYS:
+        environment.pop(key, None)
+
+    return environment
+
+
 def _git_show(kit_root: Path, revision: str, path: str) -> str | None:
     """Read one tracked template file at a git revision."""
     result = subprocess.run(
@@ -103,6 +125,7 @@ def _git_show(kit_root: Path, revision: str, path: str) -> str | None:
         text=True,
         capture_output=True,
         check=False,
+        env=_git_environment(),
     )
 
     if result.returncode != 0:
@@ -288,6 +311,7 @@ def _stage(root: Path, relative: str) -> None:
         ["git", "-C", str(root), "add", "--", relative],
         capture_output=True,
         check=False,
+        env=_git_environment(),
     )
 
 
@@ -321,6 +345,7 @@ def _merge(root: Path, old: str, current: str, new: str) -> tuple[int, str]:
             text=True,
             capture_output=True,
             check=False,
+            env=_git_environment(),
         )
 
     return result.returncode, result.stdout
@@ -354,6 +379,7 @@ def sync_repository(kit_root: Path, root: Path, check: bool = False) -> SyncResu
         text=True,
         capture_output=True,
         check=True,
+        env=_git_environment(),
     ).stdout.strip()
     old_rev = manifest.synced_ref or new_rev
     result = SyncResult()
