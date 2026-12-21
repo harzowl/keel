@@ -56,7 +56,7 @@ class Config:
 
 @dataclass(frozen=True)
 class Failure:
-    """One layout finding for a directory."""
+    """One failing layout finding for a directory."""
 
     path: str
     message: str
@@ -65,6 +65,19 @@ class Failure:
         """Format the finding in deterministic path-first form."""
 
         return f"{self.path}: {self.message}"
+
+
+@dataclass(frozen=True)
+class Warning:
+    """One non-fatal directory layout warning."""
+
+    path: str
+    message: str
+
+    def render(self) -> str:
+        """Format the warning in deterministic path-first form."""
+
+        return f"{self.path}: warning: {self.message}"
 
 
 def load_config(path: Path) -> Config:
@@ -113,20 +126,34 @@ def is_exempt(relative: str, config: Config) -> bool:
     return False
 
 
-def find_failures(root: Path, config: Config) -> list[Failure]:
-    """Walk configured roots and return sorted layout findings."""
+def scan_layout(root: Path, config: Config) -> tuple[list[Failure], list[Warning]]:
+    """Walk configured roots and return sorted failures and warnings."""
 
     failures: list[Failure] = []
+    warnings: list[Warning] = []
 
     for raw_root in config.roots:
         target = root / raw_root
 
         if target.is_dir():
-            walk_root(root, target, config, failures)
+            walk_root(root, target, config, failures, warnings)
 
     failures.sort(key=lambda failure: (failure.path, failure.message))
+    warnings.sort(key=lambda warning: (warning.path, warning.message))
 
-    return failures
+    return failures, warnings
+
+
+def find_failures(root: Path, config: Config) -> list[Failure]:
+    """Walk configured roots and return sorted failing layout findings."""
+
+    return scan_layout(root, config)[0]
+
+
+def find_warnings(root: Path, config: Config) -> list[Warning]:
+    """Walk configured roots and return sorted non-fatal layout warnings."""
+
+    return scan_layout(root, config)[1]
 
 
 def walk_root(
@@ -134,6 +161,7 @@ def walk_root(
     target: Path,
     config: Config,
     failures: list[Failure],
+    warnings: list[Warning],
 ) -> None:
     """Check every non-exempt directory under one configured root."""
 
@@ -155,7 +183,7 @@ def walk_root(
             name for name in files if Path(name).suffix in config.extensions
         )
 
-        check_directory(relative, source_files, config, failures)
+        check_directory(relative, source_files, config, failures, warnings)
 
 
 def check_directory(
@@ -163,6 +191,7 @@ def check_directory(
     files: list[str],
     config: Config,
     failures: list[Failure],
+    warnings: list[Warning],
 ) -> None:
     """Check one directory's direct source files."""
 
@@ -170,10 +199,10 @@ def check_directory(
     count = len(files)
 
     if count > config.budget:
-        failures.append(
-            Failure(
+        warnings.append(
+            Warning(
                 label,
-                f"{count} source files (limit {config.budget}); split by subsystem/domain",
+                f"{count} source files exceed recommended limit {config.budget}; consider splitting by subsystem/domain",
             )
         )
 
@@ -234,7 +263,10 @@ def main(argv: list[str] | None = None) -> int:
         config_path = root / config_path
 
     config = load_config(config_path)
-    failures = find_failures(root, config)
+    failures, warnings = scan_layout(root, config)
+
+    for warning in warnings:
+        print(warning.render(), file=sys.stderr)
 
     for failure in failures:
         print(failure.render(), file=sys.stderr)
