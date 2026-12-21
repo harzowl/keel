@@ -111,7 +111,7 @@ struct CheckScanners {
     /// Public constructor builders and explicit-default checks.
     builders: builders::Scanner,
 
-    /// Struct field budgets, composition and inline exemptions.
+    /// Struct field budgets, container bags and inline exemptions.
     structs: structs::Scanner,
 }
 

@@ -82,7 +82,7 @@ struct CheckArgs {
     #[arg(long = "builder-exempt")]
     builder_exempt: Vec<PathBuf>,
 
-    /// Disable struct field budget, container bag and mixed composition checks.
+    /// Disable struct field budget and container bag checks.
     #[arg(long)]
     no_struct_size: bool,
 

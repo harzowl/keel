@@ -3,7 +3,6 @@
 mod rules;
 mod types;
 
-use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
 use crate::Config;
@@ -41,7 +40,7 @@ struct Record {
 
 /// Accumulates struct records across production source files.
 pub(crate) struct Scanner {
-    /// Whether field budget, container bag and mixed composition checks run.
+    /// Whether field budget and container bag checks run.
     check_struct_size: bool,
 
     /// Maximum fields allowed on one declaration.
@@ -49,9 +48,6 @@ pub(crate) struct Scanner {
 
     /// Maximum fields sharing one container family; zero disables.
     max_container_bag_fields: usize,
-
-    /// Declared struct and enum names in the scanned workspace.
-    workspace_types: HashSet<String>,
 
     /// Checked structs and enum variants.
     records: Vec<Record>,
@@ -70,7 +66,6 @@ impl Scanner {
             check_struct_size: config.check_struct_size,
             max_struct_fields: config.max_struct_fields,
             max_container_bag_fields: config.max_container_bag_fields,
-            workspace_types: HashSet::new(),
             records: Vec::new(),
         }
     }
@@ -91,7 +86,6 @@ impl Scanner {
         if self.check_struct_size {
             rules::push_failures(
                 &self.records,
-                &self.workspace_types,
                 self.max_struct_fields,
                 self.max_container_bag_fields,
                 &mut failures,
@@ -137,8 +131,6 @@ impl Scanner {
             return;
         }
 
-        self.workspace_types.insert(name.clone());
-
         self.records.push(Record {
             path: path.to_path_buf(),
             line: decl.ident.span().start().line,
@@ -150,8 +142,6 @@ impl Scanner {
     /// Records each non-test variant payload of one enum.
     fn enum_item(&mut self, path: &Path, decl: &syn::ItemEnum) {
         let enum_name = decl.ident.to_string();
-
-        self.workspace_types.insert(enum_name.clone());
 
         for variant in &decl.variants {
             if has_test_attribute(&variant.attrs) {
@@ -174,8 +164,9 @@ impl Scanner {
 fn fields_info(fields: &syn::Fields) -> Vec<FieldInfo> {
     fields
         .iter()
-        .enumerate()
-        .map(|(index, field)| FieldInfo::from_field(field, index))
+        .map(|field| FieldInfo {
+            container: types::container_family(&field.ty),
+        })
         .collect()
 }
 

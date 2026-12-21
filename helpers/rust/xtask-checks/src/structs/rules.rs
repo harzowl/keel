@@ -1,14 +1,13 @@
-//! Structural rules for field budgets, container bags and mixed composition.
+//! Structural rules for field budgets and container bags.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 
-use super::types::{CONTAINER_FAMILIES, FieldKind};
+use super::types::CONTAINER_FAMILIES;
 use super::{Failure, Record};
 
-/// Evaluates field budget, container bag and composition rules.
+/// Evaluates field budget and container bag rules.
 pub(super) fn push_failures(
     records: &[Record],
-    workspace: &HashSet<String>,
     max_fields: usize,
     max_container_bag: usize,
     failures: &mut Vec<Failure>,
@@ -16,7 +15,6 @@ pub(super) fn push_failures(
     for record in records {
         field_budget(record, max_fields, failures);
         container_bag(record, max_container_bag, failures);
-        mixed_composition(record, workspace, failures);
     }
 }
 
@@ -68,68 +66,4 @@ fn container_bag(record: &Record, max_fields: usize, failures: &mut Vec<Failure>
             ),
         });
     }
-}
-
-/// Distinct composite names and loose field names from one record.
-struct MixedLists {
-    /// Composite type names in first-use order.
-    composites: Vec<String>,
-
-    /// Loose leaf field names in declaration order.
-    leaves: Vec<String>,
-}
-
-impl MixedLists {
-    /// Collects mixed-composition names from one record.
-    fn from_record(record: &Record, workspace: &HashSet<String>) -> Self {
-        let mut composites: Vec<String> = Vec::new();
-        let mut leaves: Vec<String> = Vec::new();
-
-        for field in &record.fields {
-            match FieldKind::classify(&field.ty, workspace) {
-                FieldKind::Collection => {}
-                FieldKind::Composite { name } if !composites.contains(&name) => {
-                    composites.push(name);
-                }
-                FieldKind::Composite { .. } => {}
-                FieldKind::Leaf => leaves.push(field.name.clone()),
-            }
-        }
-
-        Self { composites, leaves }
-    }
-}
-
-/// Reports records that mix workspace composites with leaf fields.
-fn mixed_composition(record: &Record, workspace: &HashSet<String>, failures: &mut Vec<Failure>) {
-    let MixedLists { composites, leaves } = MixedLists::from_record(record, workspace);
-
-    if composites.is_empty() || leaves.is_empty() {
-        return;
-    }
-
-    let composite_list = composites
-        .iter()
-        .map(|name| format!("`{name}`"))
-        .collect::<Vec<_>>()
-        .join(", ");
-    let leaf_list = leaves
-        .iter()
-        .map(|name| format!("`{name}`"))
-        .collect::<Vec<_>>()
-        .join(", ");
-    let label = if composites.len() == 1 {
-        "composite"
-    } else {
-        "composites"
-    };
-
-    failures.push(Failure {
-        path: record.path.clone(),
-        line: record.line,
-        message: format!(
-            "{} mixes {label} {composite_list} with loose fields {leaf_list}; group remaining fields into named records or keep the type flat",
-            record.owner
-        ),
-    });
 }

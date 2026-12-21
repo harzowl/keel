@@ -100,37 +100,6 @@ fn container_bag_counts_option_and_namespaced_families() {
 }
 
 #[test]
-fn mixed_composition_requires_pure_component_records() {
-    let source = "pub struct CombatProfile { damage: f32 }\n        pub struct AiConfigProfile { ai_type: String, difficulty: String, combat: CombatProfile }";
-
-    let failures = scan(&[("src/ai.rs", source)]);
-
-    assert_eq!(failures.len(), 1, "{failures:?}");
-    assert!(has(
-        &failures,
-        "AiConfigProfile mixes composite `CombatProfile` with loose fields `ai_type`, `difficulty`; group remaining fields into named records or keep the type flat"
-    ));
-
-    let flat = "pub struct Leaf { a: u8, b: String, external: ExternalType }";
-    let pure = "pub struct CombatProfile { damage: f32 }\n        pub struct Parent { combat: CombatProfile, targets: Vec<ExternalType>, option: Option<u8> }";
-    let failures = scan(&[("src/ok.rs", flat), ("src/pure.rs", pure)]);
-
-    assert!(failures.is_empty(), "{failures:?}");
-}
-
-#[test]
-fn mixed_composition_fails_for_one_loose_field_and_enum_variants() {
-    let source = "pub struct CombatProfile { damage: f32 }\n        pub enum Profile { Mixed { combat: CombatProfile, scale: f32 } }";
-    let failures = scan(&[("src/ai.rs", source)]);
-
-    assert_eq!(failures.len(), 1, "{failures:?}");
-    assert!(has(
-        &failures,
-        "Profile::Mixed mixes composite `CombatProfile` with loose fields `scale`"
-    ));
-}
-
-#[test]
 fn test_support_paths_and_cfg_test_modules_are_ignored() {
     let big = format!("#[cfg(test)]\nmod tests {{\n{BIG_STRUCT}\n}}");
     let failures = scan(&[
