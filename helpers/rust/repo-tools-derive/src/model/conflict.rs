@@ -10,13 +10,13 @@ impl Schema {
         let names = self
             .fields
             .iter()
-            .map(|field| field.ident.to_string())
+            .map(|field| field.attrs.ident.to_string())
             .collect::<Vec<_>>();
         let bools = self.fields.iter().map(is_bool_leaf).collect::<Vec<_>>();
         let mut relations = self
             .fields
             .iter()
-            .map(|field| field.conflicts.clone())
+            .map(|field| field.attrs.conflicts.clone())
             .collect::<Vec<_>>();
 
         for index in 0..self.fields.len() {
@@ -26,7 +26,7 @@ impl Schema {
         for (index, list) in relations.iter_mut().enumerate() {
             list.sort_by_key(|target| names.iter().position(|name| name == target));
             list.dedup();
-            self.fields[index].conflicts = list.clone();
+            self.fields[index].attrs.conflicts = list.clone();
         }
 
         Ok(())
@@ -47,7 +47,7 @@ fn validate_field(
 
     if !bools[index] {
         return Err(syn::Error::new_spanned(
-            &schema.fields[index].ident,
+            &schema.fields[index].attrs.ident,
             "conflict needs a boolean toggle field",
         ));
     }
@@ -70,21 +70,21 @@ fn validate_target(
 ) -> syn::Result<()> {
     if target == names[index] {
         return Err(syn::Error::new_spanned(
-            &schema.fields[index].ident,
+            &schema.fields[index].attrs.ident,
             "a setting cannot conflict with itself",
         ));
     }
 
     let Some(other) = names.iter().position(|name| name == target) else {
         return Err(syn::Error::new_spanned(
-            &schema.fields[index].ident,
+            &schema.fields[index].attrs.ident,
             format!("unknown conflict field '{target}'"),
         ));
     };
 
     if !bools[other] {
         return Err(syn::Error::new_spanned(
-            &schema.fields[other].ident,
+            &schema.fields[other].attrs.ident,
             "conflict target must be a boolean toggle field",
         ));
     }

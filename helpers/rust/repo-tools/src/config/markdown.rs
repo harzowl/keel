@@ -64,34 +64,35 @@ pub fn render_markdown(
 
 /// Renders the heading, source bullets, docs and possible values for one field.
 fn render_field(out: &mut String, section: &str, field: &FieldMeta, prefix: &str) {
-    let path = format!("{section}.{}", field.key);
+    let path = format!("{section}.{}", field.binding.key);
     let _ = writeln!(out);
     let _ = writeln!(out, "### {}", heading(field, &path));
     let _ = writeln!(out);
 
-    if let Some(env) = field.env {
+    if let Some(env) = field.binding.env {
         let _ = writeln!(out, "- Environment: `{prefix}{env}`");
     }
 
-    if let Some(legacy_field) = field.legacy_field {
+    if let Some(legacy_field) = field.binding.legacy_field {
         let _ = writeln!(out, "- Legacy field: `{legacy_field}`");
     }
 
-    if field.config {
+    if field.behavior.config {
         let _ = writeln!(out, "- TOML: `{path}`");
         let _ = writeln!(out, "- Override: `--set {path}=<VALUE>`");
     }
 
-    if field.required {
+    if field.behavior.required {
         let _ = writeln!(out, "- Required");
     }
 
-    if let Some(default) = field.default {
+    if let Some(default) = field.documentation.default {
         let _ = writeln!(out, "- Default: {default}");
     }
 
-    if !field.conflicts.is_empty() {
+    if !field.behavior.conflicts.is_empty() {
         let names = field
+            .behavior
             .conflicts
             .iter()
             .map(|name| format!("`{name}`"))
@@ -103,15 +104,15 @@ fn render_field(out: &mut String, section: &str, field: &FieldMeta, prefix: &str
     render_in_ui_meta(out, field);
 
     let _ = writeln!(out);
-    let _ = writeln!(out, "{}", field.docs.trim());
+    let _ = writeln!(out, "{}", field.documentation.docs.trim());
 
-    if !field.values.is_empty() {
+    if !field.documentation.values.is_empty() {
         let _ = writeln!(out);
         let _ = writeln!(out, "Possible values:");
 
         let _ = writeln!(out);
 
-        for value in field.values {
+        for value in field.documentation.values {
             let _ = writeln!(out, "- `{}` - {}", value.name, value.help);
         }
     }
@@ -119,11 +120,11 @@ fn render_field(out: &mut String, section: &str, field: &FieldMeta, prefix: &str
 
 /// Renders in-app control, range, format and override bullets.
 fn render_in_ui_meta(out: &mut String, field: &FieldMeta) {
-    if let Some(ui) = field.ui {
+    if let Some(ui) = field.in_app.control {
         let _ = writeln!(out, "- In-app control: `{}`", ui.as_str());
     }
 
-    if let Some(range) = field.range {
+    if let Some(range) = field.in_app.range {
         let _ = writeln!(
             out,
             "- In-app range: {} to {} (step {})",
@@ -131,11 +132,11 @@ fn render_in_ui_meta(out: &mut String, field: &FieldMeta) {
         );
     }
 
-    if let Some(format) = field.format {
+    if let Some(format) = field.in_app.format {
         let _ = writeln!(out, "- In-app format: `{}`", format.as_str());
     }
 
-    match field.in_ui {
+    match field.in_app.placement {
         Some(super::UiOverride::Hide) => {
             let _ = writeln!(out, "- In-app: hidden");
         }
@@ -148,12 +149,12 @@ fn render_in_ui_meta(out: &mut String, field: &FieldMeta) {
 
 /// Returns the heading for a field, using the flag when it has one.
 fn heading(field: &FieldMeta, path: &str) -> String {
-    field.long.map_or_else(
+    field.binding.long.map_or_else(
         || format!("`{path}`"),
         |long| {
-            let value = field.key.to_uppercase().replace('-', "_");
+            let value = field.binding.key.to_uppercase().replace('-', "_");
 
-            if field.implicit {
+            if field.behavior.implicit {
                 format!("`--{long} [<{value}>]`")
             } else {
                 format!("`--{long} <{value}>`")

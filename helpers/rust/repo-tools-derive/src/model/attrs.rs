@@ -5,30 +5,20 @@ use syn::{Attribute, Expr, ExprLit, Ident, Lit, LitStr, Meta, Token};
 
 use super::{DefaultValue, Schema, UiAttr, UiFormat, UiKind};
 
-/// Field attributes as parsed, before they become a `FieldKind`.
+/// Boolean role and surface flags parsed from one field attribute list.
 #[derive(Default)]
-pub(crate) struct FieldConfig {
+pub(crate) struct FieldFlags {
     /// Set by `#[config(section)]`; recurses instead of generating a leaf.
     pub(crate) section: bool,
 
-    /// `None` disables the short; `Some(None)` derives it from the field name and
-    /// `Some(Some(c))` uses `c`.
-    pub(crate) short: Option<Option<char>>,
-
     /// `#[config(value_enum)]`: generated metadata uses the type's `VALUES` constant.
     pub(crate) value_enum: bool,
-
-    /// Value used when the flag is present without one.
-    pub(crate) implicit: Option<Expr>,
 
     /// Reject the load when no source supplies a value.
     pub(crate) required: bool,
 
     /// Redact this field's value in the configuration audit trail.
     pub(crate) secret: bool,
-
-    /// Fallback after every source is checked.
-    pub(crate) default: DefaultValue,
 
     /// Dedicated command-line option.
     pub(crate) cli: bool,
@@ -38,16 +28,11 @@ pub(crate) struct FieldConfig {
 
     /// TOML file and `--set` support; cleared by `#[config(no_config)]`.
     pub(crate) config: bool,
+}
 
-    /// Human-readable default for documentation.
-    pub(crate) default_text: Option<String>,
-
-    /// Original external setting name for generated documentation.
-    pub(crate) legacy_field: Option<String>,
-
-    /// Other boolean field keys that cannot be enabled together with this one.
-    pub(crate) conflicts: Vec<String>,
-
+/// In-app UI attributes parsed from one field attribute list.
+#[derive(Default)]
+pub(crate) struct FieldUiConfig {
     /// In-app page link on a section or placement override on a leaf.
     pub(crate) in_ui: Option<UiAttr>,
 
@@ -65,6 +50,35 @@ pub(crate) struct FieldConfig {
 
     /// Slider step.
     pub(crate) step: Option<f32>,
+}
+
+/// Field attributes as parsed, before they become a `FieldKind`.
+#[derive(Default)]
+pub(crate) struct FieldConfig {
+    /// Boolean role and surface flags selected by attribute flags.
+    pub(crate) flags: FieldFlags,
+
+    /// `None` disables the short; `Some(None)` derives it from the field name and
+    /// `Some(Some(c))` uses `c`.
+    pub(crate) short: Option<Option<char>>,
+
+    /// Value used when the flag is present without one.
+    pub(crate) implicit: Option<Expr>,
+
+    /// Fallback after every source is checked.
+    pub(crate) default: DefaultValue,
+
+    /// Human-readable default for documentation.
+    pub(crate) default_text: Option<String>,
+
+    /// Original external setting name for generated documentation.
+    pub(crate) legacy_field: Option<String>,
+
+    /// Other boolean field keys that cannot be enabled together with this one.
+    pub(crate) conflicts: Vec<String>,
+
+    /// In-app UI control, range, format and placement attributes.
+    pub(crate) ui: FieldUiConfig,
 }
 
 /// Parses one root `#[config(...)]` attribute.
@@ -117,19 +131,19 @@ pub(crate) fn parse_field_attr(
 /// Parses boolean attributes; returns whether one matched.
 fn parse_flag(meta: &ParseNestedMeta<'_>, config: &mut FieldConfig) -> syn::Result<bool> {
     if meta.path.is_ident("section") {
-        config.section = true;
+        config.flags.section = true;
     } else if meta.path.is_ident("required") {
-        config.required = true;
+        config.flags.required = true;
     } else if meta.path.is_ident("cli") {
-        config.cli = true;
+        config.flags.cli = true;
     } else if meta.path.is_ident("env") {
-        config.env = true;
+        config.flags.env = true;
     } else if meta.path.is_ident("no_config") {
-        config.config = false;
+        config.flags.config = false;
     } else if meta.path.is_ident("value_enum") {
-        config.value_enum = true;
+        config.flags.value_enum = true;
     } else if meta.path.is_ident("secret") {
-        config.secret = true;
+        config.flags.secret = true;
     } else {
         return Ok(false);
     }
@@ -166,10 +180,10 @@ fn parse_value(meta: &ParseNestedMeta<'_>, config: &mut FieldConfig) -> syn::Res
 
         config.legacy_field = Some(value);
     } else if meta.path.is_ident("in_ui") {
-        config.in_ui = Some(parse_in_ui(meta)?);
+        config.ui.in_ui = Some(parse_in_ui(meta)?);
     } else if meta.path.is_ident("ui") {
         let value = meta.value()?.parse::<LitStr>()?.value();
-        config.ui = Some(match value.as_str() {
+        config.ui.ui = Some(match value.as_str() {
             "toggle" => UiKind::Toggle,
             "slider" => UiKind::Slider,
             "options" => UiKind::Options,
@@ -178,14 +192,14 @@ fn parse_value(meta: &ParseNestedMeta<'_>, config: &mut FieldConfig) -> syn::Res
             }
         });
     } else if meta.path.is_ident("min") {
-        config.min = Some(parse_number(meta)?);
+        config.ui.min = Some(parse_number(meta)?);
     } else if meta.path.is_ident("max") {
-        config.max = Some(parse_number(meta)?);
+        config.ui.max = Some(parse_number(meta)?);
     } else if meta.path.is_ident("step") {
-        config.step = Some(parse_number(meta)?);
+        config.ui.step = Some(parse_number(meta)?);
     } else if meta.path.is_ident("format") {
         let value = meta.value()?.parse::<LitStr>()?.value();
-        config.format = Some(match value.as_str() {
+        config.ui.format = Some(match value.as_str() {
             "number" => UiFormat::Number,
             "clock" => UiFormat::Clock,
             _ => return Err(meta.error("format must be one of: number, clock")),

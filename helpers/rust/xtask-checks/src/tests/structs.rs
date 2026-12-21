@@ -108,18 +108,18 @@ fn container_bag_counts_option_and_namespaced_families() {
 
 #[test]
 fn mixed_composition_requires_pure_component_records() {
-    let source = "pub enum Complex { V0, V1, V2, V3, V4, V5, V6, V7, V8, V9, V10, V11, V12, V13, V14, V15, V16, V17, V18, V19, V20, V21, V22, V23, V24, V25, V26, V27, V28, V29 }\n        pub struct AiConfigProfile { ai_type: String, difficulty: String, combat: Complex }";
+    let source = "pub struct CombatProfile { damage: f32 }\n        pub struct AiConfigProfile { ai_type: String, difficulty: String, combat: CombatProfile }";
 
     let failures = scan(&[("src/ai.rs", source)]);
 
     assert_eq!(failures.len(), 1, "{failures:?}");
     assert!(has(
         &failures,
-        "AiConfigProfile mixes composite `Complex` with loose fields `ai_type`, `difficulty`; group remaining fields into named records or keep the type flat"
+        "AiConfigProfile mixes composite `CombatProfile` with loose fields `ai_type`, `difficulty`; group remaining fields into named records or keep the type flat"
     ));
 
     let flat = "pub struct Leaf { a: u8, b: String, external: ExternalType }";
-    let pure = "pub enum Complex { V0, V1, V2, V3, V4, V5, V6, V7, V8, V9, V10, V11, V12, V13, V14, V15, V16, V17, V18, V19, V20, V21, V22, V23, V24, V25, V26, V27, V28, V29 }\n        pub struct Parent { combat: Complex, targets: Vec<ExternalType>, option: Option<u8> }";
+    let pure = "pub struct CombatProfile { damage: f32 }\n        pub struct Parent { combat: CombatProfile, targets: Vec<ExternalType>, option: Option<u8> }";
     let failures = scan(&[("src/ok.rs", flat), ("src/pure.rs", pure)]);
 
     assert!(failures.is_empty(), "{failures:?}");
@@ -127,13 +127,13 @@ fn mixed_composition_requires_pure_component_records() {
 
 #[test]
 fn mixed_composition_fails_for_one_loose_field_and_enum_variants() {
-    let source = "pub enum Complex { V0, V1, V2, V3, V4, V5, V6, V7, V8, V9, V10, V11, V12, V13, V14, V15, V16, V17, V18, V19, V20, V21, V22, V23, V24, V25, V26, V27, V28, V29 }\n        pub enum Profile { Mixed { combat: Complex, scale: f32 } }";
+    let source = "pub struct CombatProfile { damage: f32 }\n        pub enum Profile { Mixed { combat: CombatProfile, scale: f32 } }";
     let failures = scan(&[("src/ai.rs", source)]);
 
     assert_eq!(failures.len(), 1, "{failures:?}");
     assert!(has(
         &failures,
-        "Profile::Mixed mixes composite `Complex` with loose fields `scale`"
+        "Profile::Mixed mixes composite `CombatProfile` with loose fields `scale`"
     ));
 }
 

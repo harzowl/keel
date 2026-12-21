@@ -39,16 +39,10 @@ pub(super) struct TraceSetup<S> {
     pub(super) guard: TraceGuard,
 }
 
-/// Writes one Chrome Trace Event Format report.
-pub(super) struct TraceLayer<S> {
+/// Runtime writer, clock and thread-state shared by one trace layer.
+pub(super) struct TraceRuntime<S> {
     /// Shared writer; the guard finishes the file after the layer stops.
     writer: Arc<Mutex<TraceWriter<BufWriter<File>>>>,
-
-    /// Selects which spans and frame events are recorded.
-    selection: TraceSelection,
-
-    /// Repository-defined target groups matched by selected group names.
-    groups: Vec<TraceTargetGroup>,
 
     /// Timestamp origin for every event in this report.
     start: Instant,
@@ -56,8 +50,20 @@ pub(super) struct TraceLayer<S> {
     /// Counter behind stable per-thread ids.
     next_tid: AtomicUsize,
 
-    /// Binds the layer to `S` without storing a subscriber.
+    /// Binds the runtime to `S` without storing a subscriber.
     _subscriber: PhantomData<fn() -> S>,
+}
+
+/// Writes one Chrome Trace Event Format report.
+pub(super) struct TraceLayer<S> {
+    /// Writer, clock and thread-id state for this report.
+    runtime: TraceRuntime<S>,
+
+    /// Selects which spans and frame events are recorded.
+    selection: TraceSelection,
+
+    /// Repository-defined target groups matched by selected group names.
+    groups: Vec<TraceTargetGroup>,
 }
 
 impl<S> TraceSetup<S> {
@@ -75,12 +81,14 @@ impl<S> TraceSetup<S> {
 
         Ok(Self {
             layer: TraceLayer {
-                writer,
+                runtime: TraceRuntime {
+                    writer,
+                    start: Instant::now(),
+                    next_tid: AtomicUsize::new(0),
+                    _subscriber: PhantomData,
+                },
                 selection,
                 groups,
-                start: Instant::now(),
-                next_tid: AtomicUsize::new(0),
-                _subscriber: PhantomData,
             },
             guard,
         })
@@ -90,7 +98,7 @@ impl<S> TraceSetup<S> {
 impl<S> TraceLayer<S> {
     /// Returns microseconds since report creation.
     fn timestamp(&self) -> f64 {
-        self.start.elapsed().as_nanos() as f64 / 1000.0
+        self.runtime.start.elapsed().as_nanos() as f64 / 1000.0
     }
 
     /// Returns a stable numeric id for the current thread.
@@ -100,7 +108,7 @@ impl<S> TraceLayer<S> {
                 return tid;
             }
 
-            let tid = self.next_tid.fetch_add(1, Ordering::Relaxed);
+            let tid = self.runtime.next_tid.fetch_add(1, Ordering::Relaxed);
             cell.set(Some(tid));
 
             tid
@@ -112,7 +120,7 @@ impl<S> TraceLayer<S> {
         let ts = self.timestamp();
         let tid = self.thread_id();
 
-        if let Ok(mut writer) = self.writer.lock() {
+        if let Ok(mut writer) = self.runtime.writer.lock() {
             writer.event(phase, ts, tid, name, target, fields);
         }
     }
@@ -121,7 +129,7 @@ impl<S> TraceLayer<S> {
     fn write_complete(&self, ts: f64, duration_us: f64, name: &str, target: &str, fields: &str) {
         let tid = self.thread_id();
 
-        if let Ok(mut writer) = self.writer.lock() {
+        if let Ok(mut writer) = self.runtime.writer.lock() {
             writer.complete(ts, duration_us, tid, name, target, fields);
         }
     }

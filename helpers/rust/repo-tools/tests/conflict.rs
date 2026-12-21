@@ -35,12 +35,12 @@ fn conflict_metadata_and_reference_are_symmetric() {
         graphics
             .fields
             .iter()
-            .find(|field| field.key == key)
+            .find(|field| field.binding.key == key)
             .expect("field")
     };
 
-    assert_eq!(field("hdr").conflicts, ["bloom"]);
-    assert_eq!(field("bloom").conflicts, ["hdr"]);
+    assert_eq!(field("hdr").behavior.conflicts, ["bloom"]);
+    assert_eq!(field("bloom").behavior.conflicts, ["hdr"]);
     assert!(Settings::markdown().contains("- Conflicts: `hdr`"));
 }
 

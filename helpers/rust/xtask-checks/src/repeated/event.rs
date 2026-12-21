@@ -59,14 +59,11 @@ pub(super) enum EventKind {
     },
 }
 
-/// One occurrence collected before thresholds are applied.
+/// Source location and target type of one repeated-value occurrence.
 #[derive(Debug, Clone)]
-pub(super) struct Event {
+pub(super) struct EventSite {
     /// Owner type or constructor target such as `Direction::new` or `Panel`.
     pub(super) target: String,
-
-    /// Shape and constant values observed at this occurrence.
-    pub(super) kind: EventKind,
 
     /// File containing the occurrence.
     pub(super) path: PathBuf,
@@ -75,13 +72,23 @@ pub(super) struct Event {
     pub(super) line: usize,
 }
 
+/// One occurrence collected before thresholds are applied.
+#[derive(Debug, Clone)]
+pub(super) struct Event {
+    /// Source location and target owner of the observed constant value.
+    pub(super) site: EventSite,
+
+    /// Shape and constant values observed at this occurrence.
+    pub(super) kind: EventKind,
+}
+
 impl Event {
     /// Returns the grouping key that identifies one repeated constant value.
     pub(super) fn group_key(&self) -> String {
         match &self.kind {
-            EventKind::Tuple { args } => format!("tuple|{}|{}", self.target, args.join(",")),
+            EventKind::Tuple { args } => format!("tuple|{}|{}", self.site.target, args.join(",")),
             EventKind::Argument { index, value } => {
-                format!("argument|{}|{index}|{value}", self.target)
+                format!("argument|{}|{index}|{value}", self.site.target)
             }
             EventKind::Fields { fields } => {
                 let rendered = fields
@@ -90,10 +97,10 @@ impl Event {
                     .collect::<Vec<_>>()
                     .join(",");
 
-                format!("fields|{}|{rendered}", self.target)
+                format!("fields|{}|{rendered}", self.site.target)
             }
             EventKind::Field { field, value } => {
-                format!("field|{}|{field}|{value}", self.target)
+                format!("field|{}|{field}|{value}", self.site.target)
             }
         }
     }
@@ -108,9 +115,12 @@ impl Event {
 
     /// Returns the deterministic earliest occurrence in one value group.
     pub(super) fn first(group: &[Event]) -> Option<&Event> {
-        group
-            .iter()
-            .min_by(|left, right| left.path.cmp(&right.path).then(left.line.cmp(&right.line)))
+        group.iter().min_by(|left, right| {
+            left.site
+                .path
+                .cmp(&right.site.path)
+                .then(left.site.line.cmp(&right.site.line))
+        })
     }
 
     /// Builds one finding for a value group that met the threshold.
@@ -122,12 +132,12 @@ impl Event {
         let message = match &self.kind {
             EventKind::Tuple { args } => format!(
                 "repeated constructor arguments for {}({}) across {occurrences} calls in {files} files; {action}",
-                self.target,
+                self.site.target,
                 args.join(", ")
             ),
             EventKind::Argument { index, value } => format!(
                 "repeated argument {index} value {value} for {} across {occurrences} calls in {files} files; {action}",
-                self.target
+                self.site.target
             ),
             EventKind::Fields { fields } => {
                 let rendered = fields
@@ -138,18 +148,18 @@ impl Event {
 
                 format!(
                     "repeated struct-literal field values for {} {{{rendered}}} across {occurrences} literals in {files} files; {action}",
-                    self.target
+                    self.site.target
                 )
             }
             EventKind::Field { field, value } => format!(
                 "repeated struct field {field}: {value} for {} across {occurrences} literals in {files} files; {action}",
-                self.target
+                self.site.target
             ),
         };
 
         Failure {
-            path: self.path.clone(),
-            line: self.line,
+            path: self.site.path.clone(),
+            line: self.site.line,
             message,
         }
     }
@@ -159,7 +169,7 @@ impl Event {
 pub(super) fn distinct_files(group: &[Event]) -> usize {
     group
         .iter()
-        .map(|event| event.path.as_path())
+        .map(|event| event.site.path.as_path())
         .collect::<BTreeSet<_>>()
         .len()
 }

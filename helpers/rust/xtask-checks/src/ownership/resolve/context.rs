@@ -3,9 +3,9 @@
 use std::collections::HashSet;
 
 use super::super::{TypeDecl, TypeKey, TypeScope};
-use super::SuccessKind;
 use super::messages::render_type;
 use super::types::{is_collection_path, is_rooted, strip_type_wrappers, unwrap_success};
+use super::{CollectionDisplay, SuccessKind};
 
 /// Workspace-wide type index used during resolution.
 pub(super) struct Workspace<'a> {
@@ -269,7 +269,9 @@ impl<'a, 'b> ResolveContext<'a, 'b> {
             && let Some(local) = self.find_local_in_type(stripped)
         {
             return Some(SuccessKind::Collection {
-                display: render_type(stripped),
+                display: CollectionDisplay {
+                    text: render_type(stripped),
+                },
                 element: local,
             });
         }

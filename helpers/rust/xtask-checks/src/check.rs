@@ -43,43 +43,49 @@ impl Config {
             check.file(path);
         }
 
-        let shadows = std::mem::take(&mut check.shadows);
+        let shadows = std::mem::take(&mut check.scanners.shadows);
 
         for failure in shadows.finish() {
             check.fail(&failure.path, failure.line, failure.message);
         }
 
-        for failure in check.repeated.finish() {
+        for failure in check.scanners.repeated.finish() {
             check.fail(&failure.path, failure.line, failure.message);
         }
 
-        let ownership = std::mem::take(&mut check.ownership);
+        let ownership = std::mem::take(&mut check.scanners.ownership);
 
-        for failure in ownership.finish(&check.config.ownership_exempt_prefixes) {
+        for failure in ownership.finish(&check.context.config.ownership_exempt_prefixes) {
             check.fail(&failure.path, failure.line, failure.message);
         }
 
-        let builders = std::mem::take(&mut check.builders);
+        let builders = std::mem::take(&mut check.scanners.builders);
 
         for failure in builders.finish() {
             check.fail(&failure.path, failure.line, failure.message);
         }
 
-        let structs = std::mem::take(&mut check.structs);
+        let structs = std::mem::take(&mut check.scanners.structs);
 
         for failure in structs.finish() {
             check.fail(&failure.path, failure.line, failure.message);
         }
 
-        check.failures
+        check.state.failures
     }
 }
 
-/// Accumulated failures and duplicate windows for one repository scan.
-struct Check<'a> {
+/// Run configuration and test-only module index for one repository scan.
+struct CheckContext<'a> {
     /// Active run configuration.
     config: &'a Config,
 
+    /// Files that are external modules compiled only under `#[cfg(test)]`.
+    test_files: HashSet<PathBuf>,
+}
+
+/// Cross-file bookkeeping accumulated while scanning repository files.
+struct CheckState {
     /// Formatted `path:line: message` entries.
     failures: Vec<String>,
 
@@ -88,7 +94,10 @@ struct Check<'a> {
 
     /// Hashes of duplicate runs already reported.
     reported: HashSet<u64>,
+}
 
+/// Per-subsystem scanners driven across one repository scan.
+struct CheckScanners {
     /// Shadow mapping tables and generated-value branches.
     shadows: shadows::Scanner,
 
@@ -103,9 +112,18 @@ struct Check<'a> {
 
     /// Struct field budgets, composition, similarity and inline exemptions.
     structs: structs::Scanner,
+}
 
-    /// Files that are external modules compiled only under `#[cfg(test)]`.
-    test_files: HashSet<PathBuf>,
+/// Accumulated failures and duplicate windows for one repository scan.
+struct Check<'a> {
+    /// Run settings and test-only module index.
+    context: CheckContext<'a>,
+
+    /// Cross-file duplicate state and formatted failures.
+    state: CheckState,
+
+    /// Per-subsystem scanners sharing this scan.
+    scanners: CheckScanners,
 }
 
 /// One token window recorded for duplicate detection.
@@ -124,26 +142,29 @@ impl<'a> Check<'a> {
     /// Builds a scanner for one configured run.
     fn new(config: &'a Config, test_files: HashSet<PathBuf>) -> Self {
         Self {
-            config,
-            failures: Vec::new(),
-            windows: HashMap::new(),
-            reported: HashSet::new(),
-            shadows: shadows::Scanner::configured(
-                &config.generated_spellings,
-                config.check_matches_guards,
-                config.check_layout_tables,
-            ),
-            repeated: repeated::Scanner::new(config),
-            ownership: ownership::Scanner::new(),
-            builders: builders::Scanner::new(config),
-            structs: structs::Scanner::new(config),
-            test_files,
+            context: CheckContext { config, test_files },
+            state: CheckState {
+                failures: Vec::new(),
+                windows: HashMap::new(),
+                reported: HashSet::new(),
+            },
+            scanners: CheckScanners {
+                shadows: shadows::Scanner::configured(
+                    &config.generated_spellings,
+                    config.check_matches_guards,
+                    config.check_layout_tables,
+                ),
+                repeated: repeated::Scanner::new(config),
+                ownership: ownership::Scanner::new(),
+                builders: builders::Scanner::new(config),
+                structs: structs::Scanner::new(config),
+            },
         }
     }
 
     /// Returns whether a path is test support or a cfg(test) external module.
     fn test_support(&self, path: &Path) -> bool {
-        is_test_support(path) || self.test_files.contains(path)
+        is_test_support(path) || self.context.test_files.contains(path)
     }
 
     /// Runs every per-file check: size, safety, docs, spacing, shapes and duplicates.
@@ -154,13 +175,13 @@ impl<'a> Check<'a> {
 
         let lines = text.lines().filter(|line| !line.trim().is_empty()).count();
 
-        if lines > self.config.max_file_lines {
+        if lines > self.context.config.max_file_lines {
             self.fail(
                 path,
                 1,
                 format!(
                     "{lines} non-blank lines, limit {}",
-                    self.config.max_file_lines
+                    self.context.config.max_file_lines
                 ),
             );
         }
@@ -213,7 +234,7 @@ impl<'a> Check<'a> {
     fn parsed_rules(&mut self, path: &Path, text: &str, parsed: &syn::File) {
         let test_support = self.test_support(path);
 
-        if self.config.check_api {
+        if self.context.config.check_api {
             let mut scanner = api::Scanner::new(test_support);
             scanner.scan(parsed);
 
@@ -224,6 +245,7 @@ impl<'a> Check<'a> {
 
         let scalability_test_support = test_support
             || self
+                .context
                 .config
                 .scalability_exempt_prefixes
                 .iter()
@@ -243,23 +265,25 @@ impl<'a> Check<'a> {
         }
 
         if !test_support {
-            self.shadows.file(path, parsed);
+            self.scanners.shadows.file(path, parsed);
         }
 
-        if self.config.check_repeated_values {
-            self.repeated.file(path, parsed);
+        if self.context.config.check_repeated_values {
+            self.scanners.repeated.file(path, parsed);
         }
 
-        if self.config.check_function_ownership && !test_support {
-            self.ownership.file(path, parsed);
+        if self.context.config.check_function_ownership && !test_support {
+            self.scanners.ownership.file(path, parsed);
         }
 
-        if self.config.check_builders && !test_support {
-            self.builders.file(path, parsed);
+        if self.context.config.check_builders && !test_support {
+            self.scanners.builders.file(path, parsed);
         }
 
-        if (self.config.check_struct_size || self.config.check_similar_structs) && !test_support {
-            self.structs.file(path, text, parsed);
+        if (self.context.config.check_struct_size || self.context.config.check_similar_structs)
+            && !test_support
+        {
+            self.scanners.structs.file(path, text, parsed);
         }
     }
 
@@ -305,7 +329,7 @@ impl<'a> Check<'a> {
         let line = span.start().line;
         let lines = span.end().line.saturating_sub(line) + 1;
 
-        if lines > self.config.max_function_lines {
+        if lines > self.context.config.max_function_lines {
             self.fail(
                 path,
                 line,
@@ -315,7 +339,7 @@ impl<'a> Check<'a> {
 
         let nesting = max_brace_depth(function.to_token_stream());
 
-        if nesting > self.config.max_nesting {
+        if nesting > self.context.config.max_nesting {
             self.fail(
                 path,
                 line,
@@ -333,14 +357,14 @@ impl<'a> Check<'a> {
         let mut tokens = Vec::new();
         flatten(stream, &mut tokens);
 
-        if tokens.len() < self.config.duplicate_run {
+        if tokens.len() < self.context.config.duplicate_run {
             return;
         }
 
-        for window in tokens.windows(self.config.duplicate_run) {
+        for window in tokens.windows(self.context.config.duplicate_run) {
             let identifiers = window.iter().filter(|token| token.ident).count();
 
-            if identifiers < self.config.min_identifiers {
+            if identifiers < self.context.config.min_identifiers {
                 continue;
             }
 
@@ -359,23 +383,23 @@ impl<'a> Check<'a> {
 
         let hash = hasher.finish();
 
-        if self.reported.contains(&hash) {
+        if self.state.reported.contains(&hash) {
             return;
         }
 
-        if let Some(existing) = self.windows.get(&hash) {
+        if let Some(existing) = self.state.windows.get(&hash) {
             for window in existing {
                 if window.tokens != tokens {
                     continue;
                 }
 
-                self.reported.insert(hash);
+                self.state.reported.insert(hash);
                 self.fail(
                     path,
                     line,
                     format!(
                         "duplicate {}-token run also at {}:{}",
-                        self.config.duplicate_run,
+                        self.context.config.duplicate_run,
                         window.path.display(),
                         window.line
                     ),
@@ -390,12 +414,13 @@ impl<'a> Check<'a> {
             line,
             tokens,
         };
-        self.windows.entry(hash).or_default().push(window);
+        self.state.windows.entry(hash).or_default().push(window);
     }
 
     /// Records one failure for a file and line.
     fn fail(&mut self, path: &Path, line: usize, message: impl Into<String>) {
-        self.failures
+        self.state
+            .failures
             .push(format!("{}:{line}: {}", path.display(), message.into()));
     }
 }

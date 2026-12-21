@@ -95,17 +95,17 @@ fn render_section(out: &mut String, section: &SectionMeta, table: &Table) {
     }
 
     for field in section.fields {
-        if !field.config {
+        if !field.behavior.config {
             continue;
         }
 
-        let Some(value) = table.get(field.key) else {
+        let Some(value) = table.get(field.binding.key) else {
             continue;
         };
 
-        write_comment_block(out, field.docs);
+        write_comment_block(out, field.documentation.docs);
 
-        let _ = writeln!(out, "{} = {}", field.key, format_value(value));
+        let _ = writeln!(out, "{} = {}", field.binding.key, format_value(value));
     }
 }
 

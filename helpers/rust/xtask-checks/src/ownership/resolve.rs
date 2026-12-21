@@ -13,6 +13,12 @@ use types::unwrap_success;
 
 use super::{AssociatedDecl, Failure, FirstParam, FunctionDecl, Scanner, TypeDecl, TypeScope};
 
+/// Rendered standard-collection type text used in ownership diagnostics.
+pub(super) struct CollectionDisplay {
+    /// Source-form collection spelling after wrapper unwrapping.
+    pub(super) text: String,
+}
+
 /// Resolved standard-collection or direct local type in a return position.
 pub(super) enum SuccessKind<'a> {
     /// The success type names a local type.
@@ -24,7 +30,7 @@ pub(super) enum SuccessKind<'a> {
     /// The success type is a standard collection of a local type.
     Collection {
         /// Rendered collection type used in diagnostics.
-        display: String,
+        display: CollectionDisplay,
 
         /// Local element, key or value type.
         element: &'a TypeDecl,
@@ -38,7 +44,7 @@ impl Scanner {
         let mut failures = Vec::new();
 
         for decl in &self.functions {
-            if !is_exempt(&decl.path, exempt_prefixes)
+            if !is_exempt(&decl.identity.path, exempt_prefixes)
                 && let Some(failure) = check_free_function(decl, &workspace)
             {
                 failures.push(failure);
@@ -46,7 +52,7 @@ impl Scanner {
         }
 
         for decl in &self.associated {
-            if !is_exempt(&decl.path, exempt_prefixes)
+            if !is_exempt(&decl.identity.path, exempt_prefixes)
                 && let Some(failure) = check_associated(decl, &workspace)
             {
                 failures.push(failure);
@@ -75,8 +81,8 @@ fn is_exempt(path: &Path, exempt_prefixes: &[PathBuf]) -> bool {
 /// Checks one crate-visible free function for ownership rules.
 fn check_free_function<'a>(decl: &FunctionDecl, workspace: &Workspace<'a>) -> Option<Failure> {
     let context = ResolveContext {
-        scope: &decl.scope,
-        generics: &decl.generic_params,
+        scope: &decl.signature.scope,
+        generics: &decl.signature.generic_params,
         workspace,
         self_type: None,
     };
@@ -85,6 +91,7 @@ fn check_free_function<'a>(decl: &FunctionDecl, workspace: &Workspace<'a>) -> Op
         .as_ref()
         .and_then(|parameter| context.local_from_type(&parameter.ty));
     let success = decl
+        .signature
         .return_type
         .as_ref()
         .and_then(|ty| context.classify_success(ty));
@@ -92,8 +99,8 @@ fn check_free_function<'a>(decl: &FunctionDecl, workspace: &Workspace<'a>) -> Op
     let message = build_free_message(decl, parameter, first, success.as_ref(), workspace)?;
 
     Some(Failure {
-        path: decl.path.clone(),
-        line: decl.line,
+        path: decl.identity.path.clone(),
+        line: decl.identity.line,
         message,
     })
 }
@@ -113,14 +120,15 @@ fn build_free_message(
     match success? {
         SuccessKind::Local { decl: target } => Some(format!(
             "free function {} returns local type {}; {}",
-            decl.name,
+            decl.identity.name,
             target.key.name,
-            construction_action(&decl.scope.crate_name, target)
+            construction_action(&decl.signature.scope.crate_name, target)
         )),
         SuccessKind::Collection { display, element } => Some(format!(
-            "free function {} returns {display}; {}",
-            decl.name,
-            collection_action(display, element, workspace)
+            "free function {} returns {}; {}",
+            decl.identity.name,
+            display.text,
+            collection_action(&display.text, element, workspace)
         )),
     }
 }
@@ -134,26 +142,27 @@ fn receiver_message(
     workspace: &Workspace<'_>,
 ) -> Option<String> {
     let prefix = parameter.map_or("", |parameter| parameter.parameter_prefix());
-    let cross = defining_crate_suffix(&decl.scope.crate_name, receiver);
+    let cross = defining_crate_suffix(&decl.signature.scope.crate_name, receiver);
 
     match success {
         Some(SuccessKind::Local { decl: target }) => Some(format!(
             "free function {} takes {prefix}{} first and returns local type {}; {} or a method on {}{cross}",
-            decl.name,
+            decl.identity.name,
             receiver.key.name,
             target.key.name,
-            construction_action(&decl.scope.crate_name, target),
+            construction_action(&decl.signature.scope.crate_name, target),
             receiver.key.name
         )),
         Some(SuccessKind::Collection { display, element }) => Some(format!(
-            "free function {} takes {prefix}{} first and returns {display}; {}",
-            decl.name,
+            "free function {} takes {prefix}{} first and returns {}; {}",
+            decl.identity.name,
             receiver.key.name,
-            collection_action(display, element, workspace)
+            display.text,
+            collection_action(&display.text, element, workspace)
         )),
         None => Some(format!(
             "free function {} takes {prefix}{} first; move to an owner: method on {}{cross}, a role-named owner, or an extension trait",
-            decl.name, receiver.key.name, receiver.key.name
+            decl.identity.name, receiver.key.name, receiver.key.name
         )),
     }
 }
@@ -218,22 +227,22 @@ fn field_matches_owner<'a>(
         return false;
     };
 
-    field_element.key == element.key && field_display == display
+    field_element.key == element.key && field_display.text == display
 }
 
 /// Checks one crate-visible inherent associated function for namespace grouping.
 fn check_associated<'a>(decl: &AssociatedDecl, workspace: &Workspace<'a>) -> Option<Failure> {
     let mut context = ResolveContext {
-        scope: &decl.scope,
-        generics: &decl.generic_params,
+        scope: &decl.signature.scope,
+        generics: &decl.signature.generic_params,
         workspace,
         self_type: None,
     };
-    let owner = context.local_from_type(&decl.owner)?;
+    let owner = context.local_from_type(&decl.owner.ty)?;
 
     context.self_type = Some(owner);
 
-    let return_ty = decl.return_type.as_ref()?;
+    let return_ty = decl.signature.return_type.as_ref()?;
     let success = unwrap_success(return_ty);
     let mut seen = HashSet::new();
     let mut locals = Vec::new();
@@ -243,7 +252,7 @@ fn check_associated<'a>(decl: &AssociatedDecl, workspace: &Workspace<'a>) -> Opt
     let target = locals
         .into_iter()
         .find(|candidate| candidate.key != owner.key)?;
-    let action = if target.key.crate_name == decl.scope.crate_name {
+    let action = if target.key.crate_name == decl.signature.scope.crate_name {
         format!("move to impl {}", target.key.name)
     } else {
         format!(
@@ -253,11 +262,11 @@ fn check_associated<'a>(decl: &AssociatedDecl, workspace: &Workspace<'a>) -> Opt
     };
 
     Some(Failure {
-        path: decl.path.clone(),
-        line: decl.line,
+        path: decl.identity.path.clone(),
+        line: decl.identity.line,
         message: format!(
             "associated function {}::{} constructs {}; {action}",
-            owner.key.name, decl.name, target.key.name
+            owner.key.name, decl.identity.name, target.key.name
         ),
     })
 }

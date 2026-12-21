@@ -39,14 +39,15 @@ mod paths;
 #[cfg(test)]
 mod tests;
 
-pub use audit::{AssignmentSource, ConfigAudit, SettingAssignment};
-pub use builder::{ConfigBuilder, Loaded, SettingsLoad};
+pub use audit::{AssignmentDetail, AssignmentSource, ConfigAudit, SettingAssignment};
+pub use builder::{ConfigBuilder, Loaded, SettingsLoad, SettingsValues};
 pub use default_file::{
     DefaultConfigWrite, DefaultDocument, default_document, insert_default_value,
     render_default_config,
 };
 pub use meta::{
-    FieldMeta, SectionMeta, UiControl, UiFormat, UiOverride, UiRange, UiValue, ValueMeta,
+    FieldBehavior, FieldBinding, FieldDocumentation, FieldMeta, FieldUi, SectionMeta, UiControl,
+    UiFormat, UiOverride, UiRange, UiValue, ValueMeta,
 };
 pub use paths::{default_cache_dir, default_config_dir, default_config_path, default_data_dir};
 
@@ -276,19 +277,19 @@ pub const fn validate_unique(fields: &[Option<FieldMeta>], len: usize) {
                 panic!("settings field buffer is not contiguous");
             };
 
-            if let (Some(left), Some(right)) = (a.long, b.long)
+            if let (Some(left), Some(right)) = (a.binding.long, b.binding.long)
                 && str_eq(left, right)
             {
                 panic!("duplicate config option name; pick a different field name");
             }
 
-            if let (Some(left), Some(right)) = (a.env, b.env)
+            if let (Some(left), Some(right)) = (a.binding.env, b.binding.env)
                 && str_eq(left, right)
             {
                 panic!("duplicate config environment name; rename one field");
             }
 
-            if let (Some(left), Some(right)) = (a.short, b.short)
+            if let (Some(left), Some(right)) = (a.binding.short, b.binding.short)
                 && left == right
             {
                 panic!("duplicate config short option; remove one #[config(short)]");

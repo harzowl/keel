@@ -3,7 +3,6 @@
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
-use quote::ToTokens;
 use syn::parse::{Parse, ParseStream};
 use syn::spanned::Spanned;
 use syn::visit::{self, Visit};
@@ -13,6 +12,10 @@ use syn::{
     Attribute, Expr, ExprMacro, ImplItemConst, ImplItemFn, ItemConst, ItemFn, ItemMod, ItemStatic,
     Lit, Pat, Token,
 };
+
+mod pattern;
+
+use pattern::collect_pattern_literals;
 
 /// One shadow failure ready for the main source checker.
 pub(crate) struct Failure {
@@ -54,18 +57,6 @@ struct LayoutTable {
 
     /// Constant identifier holding the table.
     ident: String,
-}
-
-/// One literal branch string with its source line and optional string value.
-struct PatternLiteral {
-    /// Line where the literal starts.
-    line: usize,
-
-    /// Normalized literal token text used as a key.
-    key: String,
-
-    /// Decoded string value for `Lit::Str` literals.
-    string: Option<String>,
 }
 
 /// Accumulates mapping tables and literal branches across the workspace.
@@ -114,18 +105,20 @@ impl Scanner {
     /// Scans one non-test source file.
     pub(crate) fn file(&mut self, path: &Path, file: &syn::File) {
         let mut checker = FileChecker {
-            path,
+            report: FileReport {
+                path,
+                layout_tables: Vec::new(),
+                positional_reads: 0,
+            },
             scanner: self,
-            layout_tables: Vec::new(),
-            positional_reads: 0,
         };
         checker.visit_file(file);
 
-        if checker.positional_reads < 2 || !checker.scanner.check_layout_tables {
+        if checker.report.positional_reads < 2 || !checker.scanner.check_layout_tables {
             return;
         }
 
-        for table in checker.layout_tables {
+        for table in checker.report.layout_tables {
             checker.scanner.failures.push(Failure {
                 path: path.to_path_buf(),
                 line: table.line,
@@ -212,19 +205,25 @@ impl Parse for MatchesPattern {
     }
 }
 
-/// Walks one file and feeds the shared scanner.
-struct FileChecker<'a> {
-    /// Current source path.
+/// Per-file traversal state collected while walking one source file.
+struct FileReport<'a> {
+    /// Current source path attached to literal and layout findings.
     path: &'a Path,
-
-    /// Workspace-wide accumulator.
-    scanner: &'a mut Scanner,
 
     /// Hand-written layout tables found in this file.
     layout_tables: Vec<LayoutTable>,
 
     /// Count of fixed literal-index reads in this file.
     positional_reads: usize,
+}
+
+/// Walks one file and feeds the shared scanner.
+struct FileChecker<'a> {
+    /// File-local path, layout tables and positional read count.
+    report: FileReport<'a>,
+
+    /// Workspace-wide accumulator.
+    scanner: &'a mut Scanner,
 }
 
 impl FileChecker<'_> {
@@ -238,7 +237,7 @@ impl FileChecker<'_> {
 
             if let Some(value) = literal.string {
                 self.scanner.uses.push(LiteralUse {
-                    path: self.path.to_path_buf(),
+                    path: self.report.path.to_path_buf(),
                     line: literal.line,
                     value,
                 });
@@ -274,7 +273,7 @@ impl FileChecker<'_> {
         if keys.len() >= 2 {
             let line = node.mac.path.span().start().line;
             let keys = keys.into_iter().collect::<Vec<_>>();
-            self.scanner.table(self.path, line, &keys);
+            self.scanner.table(self.report.path, line, &keys);
         }
     }
 
@@ -284,7 +283,7 @@ impl FileChecker<'_> {
             return;
         }
 
-        self.layout_tables.push(LayoutTable {
+        self.report.layout_tables.push(LayoutTable {
             line,
             ident: ident.to_string(),
         });
@@ -308,7 +307,7 @@ impl FileChecker<'_> {
 
         if let Some(Lit::Str(text)) = literal {
             self.scanner.uses.push(LiteralUse {
-                path: self.path.to_path_buf(),
+                path: self.report.path.to_path_buf(),
                 line: text.span().start().line,
                 value: text.value(),
             });
@@ -355,7 +354,7 @@ impl<'ast> Visit<'ast> for FileChecker<'_> {
     fn visit_expr_index(&mut self, node: &'ast syn::ExprIndex) {
         if matches!(unwrap_expr(&node.index), Expr::Lit(literal) if matches!(literal.lit, Lit::Int(_)))
         {
-            self.positional_reads += 1;
+            self.report.positional_reads += 1;
         }
 
         visit::visit_expr_index(self, node);
@@ -371,7 +370,7 @@ impl<'ast> Visit<'ast> for FileChecker<'_> {
         if keys.len() >= 2 {
             let keys = keys.into_iter().collect::<Vec<_>>();
             self.scanner
-                .table(self.path, node.match_token.span.start().line, &keys);
+                .table(self.report.path, node.match_token.span.start().line, &keys);
         }
 
         visit::visit_expr_match(self, node);
@@ -402,31 +401,6 @@ impl<'ast> Visit<'ast> for FileChecker<'_> {
         if !has_test_attribute(&node.attrs) {
             visit::visit_impl_item_fn(self, node);
         }
-    }
-}
-
-/// Collects string pattern keys and their source lines.
-fn collect_pattern_literals(pat: &Pat, out: &mut Vec<PatternLiteral>) {
-    match pat {
-        Pat::Lit(lit) => {
-            let Lit::Str(text) = &lit.lit else {
-                return;
-            };
-            let key = lit.lit.to_token_stream().to_string();
-            out.push(PatternLiteral {
-                line: text.span().start().line,
-                key,
-                string: Some(text.value()),
-            });
-        }
-        Pat::Or(or) => {
-            for case in &or.cases {
-                collect_pattern_literals(case, out);
-            }
-        }
-        Pat::Paren(paren) => collect_pattern_literals(&paren.pat, out),
-        Pat::Reference(reference) => collect_pattern_literals(&reference.pat, out),
-        _ => {}
     }
 }
 

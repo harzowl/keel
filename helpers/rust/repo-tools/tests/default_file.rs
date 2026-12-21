@@ -108,6 +108,6 @@ fn opt_out_does_not_create_default_file() {
             .expect("load without writing");
 
         assert!(!path.exists());
-        assert_eq!(loaded.settings, Settings::default());
+        assert_eq!(loaded.values.settings, Settings::default());
     });
 }

@@ -60,7 +60,7 @@ fn field(key: &str) -> &'static repo_tools::config::FieldMeta {
     values
         .fields
         .iter()
-        .find(|field| field.key == key)
+        .find(|field| field.binding.key == key)
         .expect("field")
 }
 
@@ -87,7 +87,7 @@ fn default_text_is_inferred_from_default_values() {
     ];
 
     for (key, text) in expected {
-        assert_eq!(field(key).default, Some(text), "{key}");
+        assert_eq!(field(key).documentation.default, Some(text), "{key}");
     }
 
     let markdown = Settings::markdown();

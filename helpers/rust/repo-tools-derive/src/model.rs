@@ -7,7 +7,7 @@ mod option;
 mod ui;
 
 pub(crate) use attrs::docs_for;
-use attrs::{FieldConfig, parse_field_attr, parse_root_attr};
+use attrs::{FieldConfig, FieldFlags, parse_field_attr, parse_root_attr};
 pub(crate) use default::kebab_value;
 use option::OptionShape;
 use syn::{Data, DeriveInput, Expr, Field as SynField, Fields, Ident, PathArguments, Type};
@@ -36,8 +36,8 @@ pub(crate) struct Schema {
     pub(crate) fields: Vec<Field>,
 }
 
-/// A section or leaf parsed from one field in the settings struct.
-pub(crate) struct Field {
+/// Field-level attributes shared by section and leaf settings.
+pub(crate) struct FieldAttributes {
     /// Field name, also the TOML key, `--set` segment and env-suffix root.
     pub(crate) ident: Ident,
 
@@ -67,6 +67,12 @@ pub(crate) struct Field {
 
     /// Whether the resolved value is redacted in the audit trail.
     pub(crate) secret: bool,
+}
+
+/// A section or leaf parsed from one field in the settings struct.
+pub(crate) struct Field {
+    /// Parsed naming, documentation and UI attributes for the field.
+    pub(crate) attrs: FieldAttributes,
 
     /// Section or leaf, chosen by `#[config(section)]`.
     pub(crate) kind: FieldKind,
@@ -208,25 +214,29 @@ fn parse_field(field: SynField) -> syn::Result<Field> {
 
     let range = validate_ui(&field, &config)?;
 
-    Ok(Field {
+    let attrs = FieldAttributes {
         ident,
         docs,
         short,
-        in_ui: config.in_ui,
-        ui: config.ui,
+        in_ui: config.ui.in_ui,
+        ui: config.ui.ui,
         range,
-        format: config.format,
+        format: config.ui.format,
         legacy_field: config.legacy_field,
         conflicts: config.conflicts,
-        secret: config.secret,
-        kind,
-    })
+        secret: config.flags.secret,
+    };
+
+    Ok(Field { attrs, kind })
 }
 
 /// Parses the field's `#[config(...)]` attributes.
 fn parse_field_config(field: &SynField, ident: &Ident) -> syn::Result<FieldConfig> {
     let mut config = FieldConfig {
-        config: true,
+        flags: FieldFlags {
+            config: true,
+            ..FieldFlags::default()
+        },
         ..FieldConfig::default()
     };
 
@@ -241,8 +251,9 @@ fn parse_field_config(field: &SynField, ident: &Ident) -> syn::Result<FieldConfi
 
 /// Validates in-app attributes and assembles slider bounds.
 fn validate_ui(field: &SynField, config: &FieldConfig) -> syn::Result<Option<UiRange>> {
-    if config.section
+    if config.flags.section
         && config
+            .ui
             .in_ui
             .as_ref()
             .is_some_and(|value| matches!(value, UiAttr::Hide))
@@ -255,16 +266,16 @@ fn validate_ui(field: &SynField, config: &FieldConfig) -> syn::Result<Option<UiR
 
     validate_ui_type(field, config)?;
 
-    let has_range = config.min.is_some() || config.max.is_some() || config.step.is_some();
+    let has_range = config.ui.min.is_some() || config.ui.max.is_some() || config.ui.step.is_some();
 
-    if has_range && config.ui != Some(UiKind::Slider) {
+    if has_range && config.ui.ui != Some(UiKind::Slider) {
         return Err(syn::Error::new_spanned(
             field,
             "min, max and step need #[config(ui = \"slider\")]",
         ));
     }
 
-    if config.ui == Some(UiKind::Slider) && !has_range {
+    if config.ui.ui == Some(UiKind::Slider) && !has_range {
         return Err(syn::Error::new_spanned(
             field,
             "#[config(ui = \"slider\")] needs min, max and step",
@@ -275,9 +286,9 @@ fn validate_ui(field: &SynField, config: &FieldConfig) -> syn::Result<Option<UiR
         return Ok(None);
     }
 
-    let min = config.min.expect("checked all range attributes");
-    let max = config.max.expect("checked all range attributes");
-    let step = config.step.expect("checked all range attributes");
+    let min = config.ui.min.expect("checked all range attributes");
+    let max = config.ui.max.expect("checked all range attributes");
+    let step = config.ui.step.expect("checked all range attributes");
 
     if min >= max || step <= 0.0 {
         return Err(syn::Error::new_spanned(
@@ -292,7 +303,7 @@ fn validate_ui(field: &SynField, config: &FieldConfig) -> syn::Result<Option<UiR
 /// Picks the short from the name and rejects reserved `c`/`h` or a short
 /// without `cli`.
 fn derive_short(ident: &Ident, config: &FieldConfig) -> syn::Result<Option<char>> {
-    if !config.cli {
+    if !config.flags.cli {
         if config.short.is_some() {
             return Err(syn::Error::new_spanned(
                 ident,
@@ -332,7 +343,7 @@ fn derive_short(ident: &Ident, config: &FieldConfig) -> syn::Result<Option<char>
 
 /// Builds the field kind from its role and type.
 fn field_kind(ty: &Type, ident: &Ident, config: &FieldConfig) -> syn::Result<FieldKind> {
-    if config.section {
+    if config.flags.section {
         return Ok(FieldKind::Section {
             section: type_ident(ty, ident)?,
         });
@@ -342,18 +353,18 @@ fn field_kind(ty: &Type, ident: &Ident, config: &FieldConfig) -> syn::Result<Fie
     let default_text = config
         .default_text
         .clone()
-        .or_else(|| config.default.infer_text(&inner, config.value_enum));
+        .or_else(|| config.default.infer_text(&inner, config.flags.value_enum));
 
     Ok(FieldKind::Leaf {
         optional,
         inner: Box::new(inner),
-        value_enum: config.value_enum,
+        value_enum: config.flags.value_enum,
         implicit: config.implicit.clone().map(Box::new),
-        required: config.required,
+        required: config.flags.required,
         default: Box::new(config.default.clone()),
-        cli: config.cli,
-        env: config.env,
-        config: config.config,
+        cli: config.flags.cli,
+        env: config.flags.env,
+        config: config.flags.config,
         default_text,
     })
 }

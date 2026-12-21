@@ -7,7 +7,8 @@ use crate::api::item_attributes;
 use crate::tokens::has_test_attribute;
 
 use super::{
-    AssociatedDecl, FirstParam, FunctionDecl, ImportBinding, Scanner, TypeDecl, TypeKey, TypeScope,
+    AssociatedDecl, AssociatedOwner, DeclIdentity, DeclSignature, FirstParam, FunctionDecl,
+    ImportBinding, Scanner, TypeDecl, TypeKey, TypeScope,
 };
 
 /// Derived crate and module location of one source file.
@@ -130,13 +131,17 @@ fn record_free_function(scanner: &mut Scanner, path: &Path, scope: &TypeScope, d
     }
 
     scanner.add_function(FunctionDecl {
-        path: path.to_path_buf(),
-        line: decl.sig.ident.span().start().line,
-        name: decl.sig.ident.to_string(),
-        scope: scope.clone(),
-        generic_params: generic_type_names(&decl.sig.generics),
+        identity: DeclIdentity {
+            path: path.to_path_buf(),
+            line: decl.sig.ident.span().start().line,
+            name: decl.sig.ident.to_string(),
+        },
+        signature: DeclSignature {
+            scope: scope.clone(),
+            generic_params: generic_type_names(&decl.sig.generics),
+            return_type: return_type(&decl.sig),
+        },
         first_param: first_parameter(&decl.sig),
-        return_type: return_type(&decl.sig),
     });
 }
 
@@ -176,13 +181,19 @@ fn record_associated(
     generics.extend(generic_type_names(&method.sig.generics));
 
     scanner.add_associated(AssociatedDecl {
-        path: path.to_path_buf(),
-        line: method.sig.ident.span().start().line,
-        name: method.sig.ident.to_string(),
-        owner: (*decl.self_ty).clone(),
-        scope: scope.clone(),
-        generic_params: generics,
-        return_type: return_type(&method.sig),
+        identity: DeclIdentity {
+            path: path.to_path_buf(),
+            line: method.sig.ident.span().start().line,
+            name: method.sig.ident.to_string(),
+        },
+        signature: DeclSignature {
+            scope: scope.clone(),
+            generic_params: generics,
+            return_type: return_type(&method.sig),
+        },
+        owner: AssociatedOwner {
+            ty: (*decl.self_ty).clone(),
+        },
     });
 }
 

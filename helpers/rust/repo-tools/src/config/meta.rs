@@ -122,9 +122,9 @@ pub enum UiOverride {
     },
 }
 
-/// One leaf in the flattened settings tree.
+/// External names connecting one field to CLI, environment and config sources.
 #[derive(Debug, Clone, Copy)]
-pub struct FieldMeta {
+pub struct FieldBinding {
     /// Key within its section, for example `trace` in `diagnostics.trace`.
     pub key: &'static str,
 
@@ -139,30 +139,42 @@ pub struct FieldMeta {
 
     /// Original external setting name when this setting mirrors another configuration source.
     pub legacy_field: Option<&'static str>,
+}
 
-    /// Field keys in the same section that cannot be enabled at the same time.
-    pub conflicts: &'static [&'static str],
-
-    /// Field documentation, shared by help and the generated reference.
-    pub docs: &'static str,
+/// Surface participation and mutual-exclusion metadata for one field.
+#[derive(Debug, Clone, Copy)]
+pub struct FieldBehavior {
+    /// Whether the field belongs in TOML and `--set`.
+    pub config: bool,
 
     /// Whether the field has no default and must be supplied.
     pub required: bool,
+
+    /// Whether the dedicated flag may appear without a value.
+    pub implicit: bool,
+
+    /// Field keys in the same section that cannot be enabled at the same time.
+    pub conflicts: &'static [&'static str],
+}
+
+/// Documentation and accepted values rendered for one field.
+#[derive(Debug, Clone, Copy)]
+pub struct FieldDocumentation {
+    /// Field documentation, shared by help and the generated reference.
+    pub docs: &'static str,
 
     /// Human-readable default, when one exists.
     pub default: Option<&'static str>,
 
     /// Accepted values, when the field is a settings enum.
     pub values: &'static [ValueMeta],
+}
 
-    /// Whether the field belongs in TOML and `--set`.
-    pub config: bool,
-
-    /// Whether the dedicated flag may appear without a value.
-    pub implicit: bool,
-
+/// In-app control, range and placement metadata for one field.
+#[derive(Debug, Clone, Copy)]
+pub struct FieldUi {
     /// In-app settings control for this field, when it specifies one.
-    pub ui: Option<UiControl>,
+    pub control: Option<UiControl>,
 
     /// Bounds for a slider control, when this field specifies them.
     pub range: Option<UiRange>,
@@ -171,7 +183,23 @@ pub struct FieldMeta {
     pub format: Option<UiFormat>,
 
     /// Per-field override of the section's in-app page.
-    pub in_ui: Option<UiOverride>,
+    pub placement: Option<UiOverride>,
+}
+
+/// One leaf in the flattened settings tree.
+#[derive(Debug, Clone, Copy)]
+pub struct FieldMeta {
+    /// External names used by CLI flags, environment aliases and config keys.
+    pub binding: FieldBinding,
+
+    /// Surface participation, requirement and conflict metadata.
+    pub behavior: FieldBehavior,
+
+    /// Help text, default text and enum values shown to users.
+    pub documentation: FieldDocumentation,
+
+    /// In-app control, range, display format and page placement.
+    pub in_app: FieldUi,
 }
 
 /// One `[section]` in the generated reference and a prefix in every `--set` path.

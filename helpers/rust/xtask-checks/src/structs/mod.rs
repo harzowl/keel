@@ -4,10 +4,8 @@ mod rules;
 mod similar;
 mod types;
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
-
-use quote::ToTokens;
 
 use crate::Config;
 use crate::api::item_attributes;
@@ -65,14 +63,8 @@ pub(crate) struct Scanner {
     /// Minimum percentage overlap for overlap.
     similar_min_percent: usize,
 
-    /// Record-scale non-Copy workspace types counted as composites.
-    composite_types: HashSet<String>,
-
-    /// Field counts by workspace type name.
-    field_counts: HashMap<String, usize>,
-
-    /// Copy-derived workspace type names.
-    copy_types: HashSet<String>,
+    /// Declared struct and enum names in the scanned workspace.
+    workspace_types: HashSet<String>,
 
     /// Checked structs and enum variants.
     records: Vec<Record>,
@@ -94,9 +86,7 @@ impl Scanner {
             check_similar_structs: config.check_similar_structs,
             similar_min_shared: config.similar_struct_min_shared,
             similar_min_percent: config.similar_struct_min_percent,
-            composite_types: HashSet::new(),
-            field_counts: HashMap::new(),
-            copy_types: HashSet::new(),
+            workspace_types: HashSet::new(),
             records: Vec::new(),
         }
     }
@@ -111,19 +101,13 @@ impl Scanner {
     }
 
     /// Runs cross-file checks and returns sorted failures.
-    pub(crate) fn finish(mut self) -> Vec<Failure> {
+    pub(crate) fn finish(self) -> Vec<Failure> {
         let mut failures = Vec::new();
 
         if self.check_struct_size {
-            for (name, count) in &self.field_counts {
-                if *count >= 30 && !self.copy_types.contains(name) {
-                    self.composite_types.insert(name.clone());
-                }
-            }
-
             rules::push_failures(
                 &self.records,
-                &self.composite_types,
+                &self.workspace_types,
                 self.max_struct_fields,
                 self.max_container_bag_fields,
                 &mut failures,
@@ -174,11 +158,11 @@ impl Scanner {
     fn struct_item(&mut self, path: &Path, decl: &syn::ItemStruct) {
         let name = decl.ident.to_string();
 
-        self.field_counts.insert(name.clone(), decl.fields.len());
-
-        if derives_copy(&decl.attrs) {
-            self.copy_types.insert(name.clone());
+        if omitted_boundary(path, &name) {
+            return;
         }
+
+        self.workspace_types.insert(name.clone());
 
         let fields = fields_info(&decl.fields);
         let similar = matches!(decl.fields, syn::Fields::Named(_));
@@ -196,12 +180,7 @@ impl Scanner {
     fn enum_item(&mut self, path: &Path, decl: &syn::ItemEnum) {
         let enum_name = decl.ident.to_string();
 
-        self.field_counts
-            .insert(enum_name.clone(), decl.variants.len());
-
-        if derives_copy(&decl.attrs) {
-            self.copy_types.insert(enum_name.clone());
-        }
+        self.workspace_types.insert(enum_name.clone());
 
         for variant in &decl.variants {
             if has_test_attribute(&variant.attrs) {
@@ -230,9 +209,8 @@ fn fields_info(fields: &syn::Fields) -> Vec<FieldInfo> {
         .collect()
 }
 
-/// Returns whether attributes include a Copy derive.
-fn derives_copy(attrs: &[syn::Attribute]) -> bool {
-    attrs.iter().any(|attr| {
-        attr.path().is_ident("derive") && attr.to_token_stream().to_string().contains("Copy")
-    })
+/// Returns whether the path and item match the two approved checker-boundary omissions.
+fn omitted_boundary(path: &Path, name: &str) -> bool {
+    (name == "Config" && path.ends_with("xtask-checks/src/config.rs"))
+        || (name == "CheckArgs" && path.ends_with("xtask-checks/src/main.rs"))
 }

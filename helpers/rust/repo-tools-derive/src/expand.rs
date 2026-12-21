@@ -104,7 +104,9 @@ impl Schema {
 /// Splits a field into its generated pieces.
 fn field_part(field: &Field) -> syn::Result<FieldPart> {
     match &field.kind {
-        FieldKind::Section { section } => Ok(section_part(field, field.ident.clone(), section)),
+        FieldKind::Section { section } => {
+            Ok(section_part(field, field.attrs.ident.clone(), section))
+        }
         FieldKind::Leaf { .. } => FieldPart::leaf(field),
     }
 }
@@ -113,12 +115,12 @@ fn field_part(field: &Field) -> syn::Result<FieldPart> {
 fn section_part(field: &Field, ident: Ident, section: &Ident) -> FieldPart {
     let section_file = file_name(section);
     let key = ident.to_string();
-    let key_lit = LitStr::new(&key, field.ident.span());
+    let key_lit = LitStr::new(&key, field.attrs.ident.span());
     let section_path = format!("{key}.");
-    let docs = LitStr::new(&field.docs.join("\n"), field.ident.span());
+    let docs = LitStr::new(&field.attrs.docs.join("\n"), field.attrs.ident.span());
     let in_ui = section_in_ui(field);
-    let ui = ui_tokens(field.ui);
-    let range = range_tokens(field.range, field.ident.span());
+    let ui = ui_tokens(field.attrs.ui);
+    let range = range_tokens(field.attrs.range, field.attrs.ident.span());
 
     FieldPart {
         file: quote!(#ident: Option<#section_file>),
@@ -168,9 +170,9 @@ fn section_part(field: &Field, ident: Ident, section: &Ident) -> FieldPart {
 
 /// Builds the optional section page metadata token.
 fn section_in_ui(field: &Field) -> TokenStream {
-    match &field.in_ui {
+    match &field.attrs.in_ui {
         Some(UiAttr::Page { label }) => {
-            let label = LitStr::new(label, field.ident.span());
+            let label = LitStr::new(label, field.attrs.ident.span());
 
             quote!(Some(#label))
         }
@@ -221,7 +223,7 @@ fn conflict_checks(schema: &Schema) -> Vec<TokenStream> {
     let mut checks = Vec::new();
 
     for (index, field) in schema.fields.iter().enumerate() {
-        for target in &field.conflicts {
+        for target in &field.attrs.conflicts {
             if let Some(check) = conflict_check(schema, index, target) {
                 checks.push(check);
             }
@@ -236,7 +238,7 @@ fn conflict_check(schema: &Schema, index: usize, target: &str) -> Option<TokenSt
     let other = schema
         .fields
         .iter()
-        .position(|candidate| candidate.ident == target)?;
+        .position(|candidate| candidate.attrs.ident == target)?;
 
     if other <= index {
         return None;
@@ -244,10 +246,10 @@ fn conflict_check(schema: &Schema, index: usize, target: &str) -> Option<TokenSt
 
     let field = &schema.fields[index];
     let peer = &schema.fields[other];
-    let left = &field.ident;
-    let right = &peer.ident;
-    let left_key = LitStr::new(&field.ident.to_string(), field.ident.span());
-    let right_key = LitStr::new(&peer.ident.to_string(), field.ident.span());
+    let left = &field.attrs.ident;
+    let right = &peer.attrs.ident;
+    let left_key = LitStr::new(&field.attrs.ident.to_string(), field.attrs.ident.span());
+    let right_key = LitStr::new(&peer.attrs.ident.to_string(), field.attrs.ident.span());
 
     Some(quote! {
         if #left && #right {

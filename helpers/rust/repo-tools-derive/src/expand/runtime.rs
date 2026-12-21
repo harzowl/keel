@@ -32,7 +32,7 @@ impl Schema {
     pub(super) fn default_impl(&self) -> TokenStream {
         let name = &self.name;
         let fields = self.fields.iter().map(|field| {
-            let ident = &field.ident;
+            let ident = &field.attrs.ident;
             let value = default_value(field);
 
             quote!(#ident: #value)
@@ -120,7 +120,7 @@ fn section_arm(field: &Field, call: impl FnOnce(&Ident) -> TokenStream) -> Optio
     let FieldKind::Section { .. } = &field.kind else {
         return None;
     };
-    let ident = &field.ident;
+    let ident = &field.attrs.ident;
     let key = field_key(field);
     let call = call(ident);
 
@@ -247,7 +247,7 @@ fn leaf_arms(field: &Field, schema: &Schema) -> Option<LeafArms> {
     else {
         return None;
     };
-    let ident = &field.ident;
+    let ident = &field.attrs.ident;
     let key = field_key(field);
     let ty = inner.to_token_stream().to_string();
     let access = if is_bool_type(&ty) {
@@ -272,14 +272,15 @@ fn leaf_arms(field: &Field, schema: &Schema) -> Option<LeafArms> {
 /// Returns the sibling field identifiers named by one field's conflicts.
 fn conflict_idents(field: &Field, schema: &Schema) -> Vec<Ident> {
     field
+        .attrs
         .conflicts
         .iter()
         .filter_map(|target| {
             schema
                 .fields
                 .iter()
-                .find(|candidate| candidate.ident == target.as_str())
-                .map(|candidate| candidate.ident.clone())
+                .find(|candidate| candidate.attrs.ident == target.as_str())
+                .map(|candidate| candidate.attrs.ident.clone())
         })
         .collect()
 }
@@ -288,7 +289,7 @@ fn conflict_idents(field: &Field, schema: &Schema) -> Vec<Ident> {
 fn leaf_reset_arm(field: &Field, schema: &Schema) -> Option<TokenStream> {
     leaf_arms(field, schema)?;
 
-    let ident = &field.ident;
+    let ident = &field.attrs.ident;
     let key = field_key(field);
     let value = default_value(field);
     let conflicts = conflict_idents(field, schema);
@@ -378,7 +379,7 @@ fn text_set_body(ident: &Ident, ty: &syn::Type) -> TokenStream {
 
 /// Builds the string key literal for one field.
 fn field_key(field: &Field) -> LitStr {
-    let ident = &field.ident;
+    let ident = &field.attrs.ident;
 
     LitStr::new(&ident.to_string(), ident.span())
 }

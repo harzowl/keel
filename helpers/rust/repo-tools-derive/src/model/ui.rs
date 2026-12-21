@@ -59,17 +59,17 @@ pub(crate) struct UiRange {
 
 /// Validates that an explicit UI control matches the field type.
 pub(crate) fn validate_ui_type(field: &SynField, config: &FieldConfig) -> syn::Result<()> {
-    if config.section {
+    if config.flags.section {
         return Ok(());
     }
 
-    let Some(ui) = config.ui else {
+    let Some(ui) = config.ui.ui else {
         return Ok(());
     };
     let ty = field.ty.to_token_stream().to_string();
     let valid = match ui {
         UiKind::Toggle => is_bool_type(&ty),
-        UiKind::Options => config.value_enum,
+        UiKind::Options => config.flags.value_enum,
         UiKind::Slider => is_numeric_type(&ty),
     };
 
