@@ -88,7 +88,7 @@ impl<S> Default for ConfigBuilder<S> {
 }
 
 impl<S> ConfigBuilder<S> {
-    /// Creates a builder that fills missing settings in the default config file and uses process arguments.
+    /// Creates a builder that writes missing default settings and uses process arguments.
     #[must_use]
     pub fn new() -> Self {
         Self {
