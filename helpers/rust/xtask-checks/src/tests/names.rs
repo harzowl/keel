@@ -1,18 +1,22 @@
-#[test]
-fn naming_rules_reject_counters_and_placeholders() {
-    let file: syn::File = syn::parse_str(
-        "pub struct StructName1 { pub thing: u8, pub value: u8, pub data: u8, pub item: u8, pub object: u8, pub input: u8, pub output: u8, pub primary_weapon: u8 }\npub fn first() {}\npub fn primary() {}\npub fn read_u16_be() {}\npub fn load_mission(first: u8) { let item = first + 1; let row1 = item; }\n",
-    )
-    .expect("parse");
+/// Runs the naming scanner over one synthetic source string.
+fn naming_messages(source: &str) -> Vec<String> {
+    let file: syn::File = syn::parse_str(source).expect("parse");
     let mut scanner = crate::names::Scanner::new();
 
     scanner.scan(&file);
 
-    let messages: Vec<String> = scanner
+    scanner
         .finish()
         .into_iter()
         .map(|finding| finding.message)
-        .collect::<Vec<_>>();
+        .collect()
+}
+
+#[test]
+fn naming_rules_reject_counters_and_placeholders() {
+    let messages = naming_messages(
+        "pub struct StructName1 { pub thing: u8, pub value: u8, pub data: u8, pub item: u8, pub object: u8, pub input: u8, pub output: u8, pub primary_weapon: u8 }\npub fn first() {}\npub fn primary() {}\npub fn read_u16_be() {}\npub fn load_mission(first: u8) { let item = first + 1; let row1 = item; }\n",
+    );
 
     assert!(
         messages

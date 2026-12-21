@@ -8,6 +8,7 @@ mod names;
 mod ownership;
 mod ownership_resolution;
 mod ownership_support;
+mod size;
 mod structs;
 
 fn spacing_failures(text: &str) -> Vec<spacing::SpacingFailure> {

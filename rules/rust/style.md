@@ -1,5 +1,6 @@
 # Rust style
 
+- Functions stay within 50 non-blank lines counting signature and braces; the repository check fails longer functions. A source file over 400 non-blank lines emits a warning with a recommendation to split by responsibility rather than failing the check.
 - Blank lines separate ideas and nested blocks. Put a blank line before a doc comment or outer attribute that starts a new item, field or section, and before a statement-level block or `let` when another statement precedes it. The repository check enforces this.
 - Put a blank line before a `return` statement or a block's trailing expression when another statement precedes it. For example, the line after `let handle = images.add(image);` before `Some(handle)` needs a blank line. The repository check enforces this.
 - Model closed sets as enums and handle them with `match`. Do not pass strings or raw integers through the codebase.
