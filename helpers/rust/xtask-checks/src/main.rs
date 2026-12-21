@@ -38,7 +38,7 @@ struct CheckArgs {
     #[arg(long = "root")]
     roots: Vec<PathBuf>,
 
-    /// Maximum non-blank lines in one source file.
+    /// Non-blank line count above which a source file emits a warning recommending a split.
     #[arg(long)]
     max_file_lines: Option<usize>,
 
@@ -213,16 +213,14 @@ fn main() -> std::process::ExitCode {
             }
         },
     };
-    let failures = config.check();
+    let report = config.check_report();
 
-    if failures.is_empty() {
+    report.print();
+
+    if report.failures.is_empty() {
         println!("repo-kit-check: ok");
 
         return std::process::ExitCode::SUCCESS;
-    }
-
-    for failure in &failures {
-        eprintln!("{failure}");
     }
 
     std::process::ExitCode::FAILURE

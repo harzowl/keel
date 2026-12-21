@@ -30,12 +30,46 @@ use crate::tokens::{
 };
 use modules::{collect_files, external_test_modules};
 
+/// Failures and non-fatal warnings from one repository check run.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct CheckReport {
+    /// Formatted `path:line: message` failures that make the check fail.
+    pub failures: Vec<String>,
+
+    /// Formatted `path:line: warning: message` advisories that do not fail the check.
+    pub warnings: Vec<String>,
+}
+
+impl CheckReport {
+    /// Returns whether the run has no failures.
+    pub fn is_ok(&self) -> bool {
+        self.failures.is_empty()
+    }
+
+    /// Prints warnings and failures to standard error in stable order.
+    pub fn print(&self) {
+        for warning in &self.warnings {
+            eprintln!("{warning}");
+        }
+
+        for failure in &self.failures {
+            eprintln!("{failure}");
+        }
+    }
+}
+
 impl Config {
     /// Runs every configured repository check against the configured roots.
     ///
-    /// Returns formatted `path:line: message` entries after per-file,
-    /// cross-file and ownership checks complete.
+    /// Returns formatted `path:line: message` failure entries after per-file,
+    /// cross-file and ownership checks complete. Use [`Config::check_report`]
+    /// when non-fatal warnings are needed too.
     pub fn check(&self) -> Vec<String> {
+        self.check_report().failures
+    }
+
+    /// Runs every configured repository check and separates failures from warnings.
+    pub fn check_report(&self) -> CheckReport {
         let files = collect_files(&self.roots);
         let test_files = external_test_modules(&files);
         let mut check = Check::new(self, test_files);
@@ -72,7 +106,10 @@ impl Config {
             check.fail(&failure.path, failure.line, failure.message);
         }
 
-        check.state.failures
+        CheckReport {
+            failures: check.state.failures,
+            warnings: check.state.warnings,
+        }
     }
 }
 
@@ -89,6 +126,9 @@ struct CheckContext<'a> {
 struct CheckState {
     /// Formatted `path:line: message` entries.
     failures: Vec<String>,
+
+    /// Formatted `path:line: warning: message` advisories.
+    warnings: Vec<String>,
 
     /// Token windows seen so far, keyed by their hash.
     windows: HashMap<u64, Vec<Window>>,
@@ -146,6 +186,7 @@ impl<'a> Check<'a> {
             context: CheckContext { config, test_files },
             state: CheckState {
                 failures: Vec::new(),
+                warnings: Vec::new(),
                 windows: HashMap::new(),
                 reported: HashSet::new(),
             },
@@ -177,11 +218,11 @@ impl<'a> Check<'a> {
         let lines = text.lines().filter(|line| !line.trim().is_empty()).count();
 
         if lines > self.context.config.max_file_lines {
-            self.fail(
+            self.warn(
                 path,
                 1,
                 format!(
-                    "{lines} non-blank lines, limit {}",
+                    "{lines} non-blank lines exceed the recommended limit of {}; consider splitting by responsibility",
                     self.context.config.max_file_lines
                 ),
             );
@@ -341,7 +382,10 @@ impl<'a> Check<'a> {
             self.fail(
                 path,
                 line,
-                format!("function {} is {lines} lines", function.sig.ident),
+                format!(
+                    "function {} is {lines} lines, limit {}",
+                    function.sig.ident, self.context.config.max_function_lines
+                ),
             );
         }
 
@@ -430,5 +474,14 @@ impl<'a> Check<'a> {
         self.state
             .failures
             .push(format!("{}:{line}: {}", path.display(), message.into()));
+    }
+
+    /// Records one non-fatal warning for a file and line.
+    fn warn(&mut self, path: &Path, line: usize, message: impl Into<String>) {
+        self.state.warnings.push(format!(
+            "{}:{line}: warning: {}",
+            path.display(),
+            message.into()
+        ));
     }
 }

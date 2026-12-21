@@ -59,8 +59,13 @@ fn check<P: Project>(project: &P) -> ExitCode {
     };
     project.configure(&mut config);
 
-    let mut failures = config.check();
+    let report = config.check_report();
+    let mut failures = report.failures;
     failures.extend(project.check(Path::new(".")));
+
+    for warning in &report.warnings {
+        eprintln!("{warning}");
+    }
 
     if failures.is_empty() {
         println!("xtask check: ok");
