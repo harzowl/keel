@@ -15,13 +15,18 @@ fn naming_messages(source: &str) -> Vec<String> {
 #[test]
 fn naming_rules_reject_counters_and_placeholders() {
     let messages = naming_messages(
-        "pub struct StructName1 { pub thing: u8, pub value: u8, pub data: u8, pub item: u8, pub object: u8, pub input: u8, pub output: u8, pub primary_weapon: u8 }\npub fn first() {}\npub fn primary() {}\npub fn read_u16_be() {}\npub fn load_mission(first: u8) { let item = first + 1; let row1 = item; }\n",
+        "pub struct StructName1 { pub slot_1: u8, pub thing: u8, pub value: u8, pub data: u8, pub item: u8, pub object: u8, pub input: u8, pub output: u8, pub primary_weapon: u8 }\npub fn first() {}\npub fn primary() {}\npub fn read_u16_be() {}\npub fn load_mission(first: u8) { let item = first + 1; let row1 = item; }\n",
     );
 
     assert!(
         messages
             .iter()
             .any(|message| message.contains("StructName1 uses a numeric counter suffix"))
+    );
+    assert!(
+        messages
+            .iter()
+            .any(|message| message.contains("slot_1 uses a numeric counter suffix"))
     );
     assert!(
         messages
@@ -118,10 +123,9 @@ fn naming_rules_reject_owner_prefixed_members() {
     );
 }
 
-#[test]
-fn naming_findings_are_suggestions_without_failures() {
-    let content = "//! Fixture module.\n\n/// Sample record for naming.\npub struct Sample {\n    /// Field holding information.\n    pub thing: u8,\n}\n";
-    let fixture = std::env::temp_dir().join(format!("repo-kit-naming-{}", std::process::id()));
+/// Runs the repository checks over one synthetic source file.
+fn check_fixture(label: &str, content: &str) -> crate::CheckReport {
+    let fixture = std::env::temp_dir().join(format!("repo-kit-{label}-{}", std::process::id()));
 
     std::fs::create_dir_all(fixture.join("src")).expect("create fixture root");
     std::fs::write(fixture.join("src").join("sample.rs"), content).expect("write fixture");
@@ -132,15 +136,29 @@ fn naming_findings_are_suggestions_without_failures() {
     }
     .check_report();
 
-    assert!(report.is_ok(), "{:?}", report.failures);
+    let _ = std::fs::remove_dir_all(&fixture);
+
+    report
+}
+
+/// Asserts one non-fatal naming suggestion contains the expected finding.
+fn assert_naming_suggestion(report: &crate::CheckReport, expected: &str) {
     assert!(
         report.suggestions.iter().any(|suggestion| {
-            suggestion.contains("suggestion:")
-                && suggestion.contains("`thing` is a placeholder name")
+            suggestion.contains("suggestion:") && suggestion.contains(expected)
         }),
         "{:?}",
         report.suggestions
     );
+}
+
+#[test]
+fn naming_findings_are_suggestions_without_failures() {
+    let content = "//! Fixture module.\n\n/// Sample record for naming.\npub struct Sample {\n    /// Field holding information.\n    pub thing: u8,\n}\n";
+    let report = check_fixture("naming", content);
+
+    assert!(report.is_ok(), "{:?}", report.failures);
+    assert_naming_suggestion(&report, "`thing` is a placeholder name");
     assert!(
         !report
             .warnings
@@ -149,6 +167,13 @@ fn naming_findings_are_suggestions_without_failures() {
         "{:?}",
         report.warnings
     );
+}
 
-    let _ = std::fs::remove_dir_all(&fixture);
+#[test]
+fn numbered_field_names_are_suggestions_without_failures() {
+    let content = "//! Fixture module.\n\n/// Sample record for numbered slots.\npub struct Slots {\n    /// Index of the selected action slot.\n    pub slot_1: u8,\n}\n";
+    let report = check_fixture("slot", content);
+
+    assert!(report.is_ok(), "{:?}", report.failures);
+    assert_naming_suggestion(&report, "slot_1 uses a numeric counter suffix");
 }

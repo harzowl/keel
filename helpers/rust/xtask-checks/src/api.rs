@@ -35,7 +35,7 @@ impl Scanner {
         }
     }
 
-    /// Checks every item for array fields, generic names and numbered fields.
+    /// Checks every item for array fields and generic names.
     pub(crate) fn scan(&mut self, file: &syn::File) {
         visit_items(&file.items, self.test_support, &mut self.violations);
     }
@@ -371,13 +371,6 @@ fn check_field(
         return;
     };
     let name = ident.to_string();
-
-    if name.bytes().any(|byte| byte.is_ascii_digit()) {
-        violations.push(Violation {
-            line: span.start().line,
-            message: format!("{name} uses a numbered field name; use a clear name"),
-        });
-    }
 
     if test_support {
         return;

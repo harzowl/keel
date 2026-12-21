@@ -114,9 +114,9 @@ fn api_messages(source: &str) -> Vec<String> {
 }
 
 #[test]
-fn api_rules_reject_arrays_generic_names_and_numbered_fields() {
+fn api_rules_reject_arrays_and_generic_names() {
     let messages = api_messages(
-        "pub struct Sample { pub translation: [f32; 3], row0: f32 }\nstruct Vector3 { x: f32 }\npub(crate) struct Hidden { values: [f32; 2] }\n",
+        "pub struct Sample { pub translation: [f32; 3] }\nstruct Vector3 { x: f32 }\npub(crate) struct Hidden { values: [f32; 2] }\n",
     );
 
     assert!(
@@ -127,13 +127,9 @@ fn api_rules_reject_arrays_generic_names_and_numbered_fields() {
     assert!(
         messages
             .iter()
-            .any(|message| message.contains("numbered field"))
-    );
-    assert!(
-        messages
-            .iter()
             .any(|message| message.contains("generic component type"))
     );
+    assert!(!messages.iter().any(|message| message.contains("numbered")));
 }
 
 #[test]
