@@ -1,5 +1,6 @@
 //! Enforce bon builder construction and explicit defaults.
 
+mod conditional;
 mod deferred;
 mod support;
 
@@ -83,6 +84,7 @@ impl Scanner {
         }
 
         self.items(path, &file.items);
+        conditional::visit(path, file, &mut self.failures);
     }
 
     /// Resolves Copy types and returns sorted builder failures.
