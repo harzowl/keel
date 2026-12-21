@@ -5,6 +5,14 @@ use std::path::{Path, PathBuf};
 
 use serde::Deserialize;
 
+mod workspace;
+
+pub use workspace::{
+    RestrictedDependencyRule, WorkspaceBaselineConfig, WorkspaceConfig, WorkspaceDependencyAction,
+    WorkspaceDependencyConfig, WorkspaceDependencyKind, WorkspaceDependencyOrigin,
+    WorkspaceDependencyRule, WorkspaceFacadeConfig, WorkspacePackagePolicy,
+};
+
 /// Settings controlling a repository check run.
 ///
 /// Every field defaults to strict checking, including function ownership and
@@ -103,6 +111,9 @@ pub struct Config {
 
     /// Repository-relative path prefixes exempt from repeated-value checks.
     pub repeated_value_exempt_prefixes: Vec<PathBuf>,
+
+    /// Workspace manifest and dependency policy settings.
+    pub workspace: WorkspaceConfig,
 }
 
 impl Config {
@@ -165,6 +176,7 @@ impl Default for Config {
             repeated_value_cross_file_occurrences: 3,
             repeated_value_cross_file_files: 3,
             repeated_value_exempt_prefixes: Vec::new(),
+            workspace: WorkspaceConfig::default(),
         }
     }
 }
