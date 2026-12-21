@@ -90,8 +90,8 @@ fn render_field(out: &mut String, section: &str, field: &FieldMeta, prefix: &str
         let _ = writeln!(out, "Possible values:");
         let _ = writeln!(out);
 
-        for value_meta in field.documentation.values {
-            let _ = writeln!(out, "- `{}` - {}", value_meta.name, value_meta.help);
+        for value in field.documentation.values {
+            let _ = writeln!(out, "- `{}` - {}", value.name, value.help);
         }
     }
 }
@@ -165,12 +165,12 @@ fn heading(field: &FieldMeta, path: &str) -> String {
     field.binding.long.map_or_else(
         || format!("`{path}`"),
         |long| {
-            let placeholder = field.binding.key.to_uppercase().replace('-', "_");
+            let value = field.binding.key.to_uppercase().replace('-', "_");
 
             if field.behavior.implicit {
-                format!("`--{long} [<{placeholder}>]`")
+                format!("`--{long} [<{value}>]`")
             } else {
-                format!("`--{long} <{placeholder}>`")
+                format!("`--{long} <{value}>`")
             }
         },
     )
@@ -188,8 +188,8 @@ pub fn title_case(key: &str) -> String {
 
         let mut chars = word.chars();
 
-        if let Some(initial_char) = chars.next() {
-            out.extend(initial_char.to_uppercase());
+        if let Some(first) = chars.next() {
+            out.extend(first.to_uppercase());
 
             for rest in chars {
                 out.extend(rest.to_lowercase());

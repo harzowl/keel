@@ -33,9 +33,9 @@ impl Schema {
         let name = &self.name;
         let fields = self.fields.iter().map(|field| {
             let ident = &field.attrs.ident;
-            let default_expr = default_value(field);
+            let value = default_value(field);
 
-            quote!(#ident: #default_expr)
+            quote!(#ident: #value)
         });
         let body = quote!(Self { #(#fields),* });
 
@@ -64,7 +64,7 @@ fn default_value(field: &Field) -> TokenStream {
         FieldKind::Section { section } => quote!(#section::default()),
         FieldKind::Leaf { optional, .. } if *optional => quote!(None),
         FieldKind::Leaf { default, .. } => match default.as_ref() {
-            DefaultValue::Expr { default_expr } => quote!(#default_expr),
+            DefaultValue::Expr { value } => quote!(#value),
             DefaultValue::Default | DefaultValue::None => {
                 quote!(::std::default::Default::default())
             }
@@ -82,7 +82,7 @@ fn root_accessors(schema: &Schema) -> TokenStream {
     let set_arms = schema.fields.iter().filter_map(|field| {
         section_arm(
             field,
-            |ident| quote!(self.#ident.set_in_ui_value(field, setting_value)),
+            |ident| quote!(self.#ident.set_in_ui_value(field, value)),
         )
     });
     let get = get_method(
@@ -162,7 +162,7 @@ fn set_method(
             &mut self,
             #section_param
             field: &str,
-            setting_value: ::repo_tools::config::UiValue,
+            value: ::repo_tools::config::UiValue,
         ) -> bool {
             match #subject {
                 #(#arms)*
@@ -221,7 +221,7 @@ fn section_accessors(schema: &Schema) -> TokenStream {
     let set = set_method(
         "Writes one linked setting value in this section by field key.",
         TokenStream::new(),
-        quote!((field, setting_value)),
+        quote!((field, value)),
         &set_arms,
     );
     let reset = reset_method(
@@ -291,7 +291,7 @@ fn leaf_reset_arm(field: &Field, schema: &Schema) -> Option<TokenStream> {
 
     let ident = &field.attrs.ident;
     let key = field_key(field);
-    let default_expr = default_value(field);
+    let value = default_value(field);
     let conflicts = conflict_idents(field, schema);
     let enforce = if conflicts.is_empty() {
         TokenStream::new()
@@ -306,7 +306,7 @@ fn leaf_reset_arm(field: &Field, schema: &Schema) -> Option<TokenStream> {
 
     Some(quote! {
         #key => {
-            self.#ident = #default_expr;
+            self.#ident = #value;
             #enforce
             true
         },
@@ -322,8 +322,8 @@ fn bool_arms(key: &LitStr, ident: &Ident, conflicts: &[Ident]) -> LeafArms {
         key,
         &variant,
         quote! {
-            self.#ident = setting_value;
-            if setting_value {
+            self.#ident = value;
+            if value {
                 #(#disable)*
             }
         },
@@ -345,22 +345,22 @@ fn text_arms(key: &LitStr, ident: &Ident, ty: &syn::Type) -> LeafArms {
 fn number_arms(key: &LitStr, ident: &Ident, ty: &syn::Type) -> LeafArms {
     let variant = Ident::new("Number", ident.span());
     let get = value_get(key, &variant, quote!(self.#ident as f32));
-    let set = value_set(key, &variant, quote!(self.#ident = setting_value as #ty;));
+    let set = value_set(key, &variant, quote!(self.#ident = value as #ty;));
 
     LeafArms { get, set }
 }
 
 /// Builds one getter arm over an `UiValue` variant.
-fn value_get(key: &LitStr, variant: &Ident, field_value: TokenStream) -> TokenStream {
+fn value_get(key: &LitStr, variant: &Ident, value: TokenStream) -> TokenStream {
     quote! {
-        #key => Some(::repo_tools::config::UiValue::#variant { setting_value: #field_value }),
+        #key => Some(::repo_tools::config::UiValue::#variant { value: #value }),
     }
 }
 
 /// Builds one setter arm over an `UiValue` variant.
 fn value_set(key: &LitStr, variant: &Ident, assign: TokenStream) -> TokenStream {
     quote! {
-        (#key, ::repo_tools::config::UiValue::#variant { setting_value }) => {
+        (#key, ::repo_tools::config::UiValue::#variant { value }) => {
             #assign
             true
         },
@@ -370,8 +370,8 @@ fn value_set(key: &LitStr, variant: &Ident, assign: TokenStream) -> TokenStream 
 /// Builds the parse-and-assign body for a value-enum setter arm.
 fn text_set_body(ident: &Ident, ty: &syn::Type) -> TokenStream {
     quote! {
-        match setting_value.parse::<#ty>() {
-            Ok(parsed_setting) => self.#ident = parsed_setting,
+        match value.parse::<#ty>() {
+            Ok(value) => self.#ident = value,
             Err(_) => return false,
         }
     }

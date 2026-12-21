@@ -82,7 +82,7 @@ pub struct AssignmentDetail {
     pub key: String,
 
     /// Resolved value text; already redacted for secret fields.
-    pub resolved_value: String,
+    pub value: String,
 
     /// Whether the owning field opted into redaction.
     pub secret: bool,
@@ -116,14 +116,14 @@ impl ConfigAudit {
     pub fn record(
         &mut self,
         key: impl Into<String>,
-        resolved_value: impl Into<String>,
+        value: impl Into<String>,
         source: AssignmentSource,
         secret: bool,
     ) {
         self.assignments.push(SettingAssignment {
             detail: AssignmentDetail {
                 key: key.into(),
-                resolved_value: resolved_value.into(),
+                value: value.into(),
                 secret,
             },
             source,
@@ -134,16 +134,16 @@ impl ConfigAudit {
     pub fn record_dynamic(
         &mut self,
         key: impl Into<String>,
-        recorded_value: impl Into<String>,
+        value: impl Into<String>,
         secret: bool,
     ) {
-        let audit_value = if secret {
+        let value = if secret {
             "[redacted]".to_owned()
         } else {
-            recorded_value.into()
+            value.into()
         };
 
-        self.record(key, audit_value, AssignmentSource::Dynamic, secret);
+        self.record(key, value, AssignmentSource::Dynamic, secret);
     }
 
     /// Records the default config file path and whether it was created.
@@ -151,7 +151,7 @@ impl ConfigAudit {
         self.assignments.push(SettingAssignment {
             detail: AssignmentDetail {
                 key: "config.file".to_owned(),
-                resolved_value: visible_file_name(path),
+                value: visible_file_name(path),
                 secret: false,
             },
             source: AssignmentSource::DefaultConfigFile {
@@ -175,16 +175,16 @@ impl ConfigAudit {
     /// Emits every assignment through the shared trace logger.
     pub fn flush(&self) {
         for assignment in &self.assignments {
-            let display_value = if assignment.detail.secret {
+            let value = if assignment.detail.secret {
                 "[redacted]"
             } else {
-                assignment.detail.resolved_value.as_str()
+                assignment.detail.value.as_str()
             };
 
             tracing::info!(
                 target: "repo_tools::config",
                 key = %assignment.detail.key,
-                value = %display_value,
+                value = %value,
                 source = %assignment.source,
                 "setting assigned"
             );

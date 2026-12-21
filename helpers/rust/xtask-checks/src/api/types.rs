@@ -26,7 +26,7 @@ impl ForbiddenShape {
             Type::Slice(slice) => Self::from_type(&slice.elem),
             Type::Path(path) => path_forbidden(path),
             Type::FnPtr(pointer) => fn_pointer_forbidden(pointer),
-            Type::TraitObject(trait_object) => bounds_forbidden(&trait_object.bounds),
+            Type::TraitObject(object) => bounds_forbidden(&object.bounds),
             Type::ImplTrait(implementation) => bounds_forbidden(&implementation.bounds),
             _ => None,
         }
@@ -103,8 +103,8 @@ fn angle_forbidden(arguments: &syn::AngleBracketedGenericArguments) -> Option<Fo
 fn parenthesized_forbidden(
     arguments: &syn::ParenthesizedGenericArguments,
 ) -> Option<ForbiddenShape> {
-    for argument in &arguments.inputs {
-        if let Some(shape) = ForbiddenShape::from_type(&argument.ty) {
+    for input in &arguments.inputs {
+        if let Some(shape) = ForbiddenShape::from_type(&input.ty) {
             return Some(shape);
         }
     }
@@ -114,8 +114,8 @@ fn parenthesized_forbidden(
 
 /// Returns whether a function pointer signature contains a forbidden shape.
 fn fn_pointer_forbidden(pointer: &syn::TypeFnPtr) -> Option<ForbiddenShape> {
-    for argument in &pointer.inputs {
-        if let Some(shape) = ForbiddenShape::from_type(&argument.ty) {
+    for input in &pointer.inputs {
+        if let Some(shape) = ForbiddenShape::from_type(&input.ty) {
             return Some(shape);
         }
     }
@@ -124,8 +124,8 @@ fn fn_pointer_forbidden(pointer: &syn::TypeFnPtr) -> Option<ForbiddenShape> {
 }
 
 /// Returns whether an explicit return type contains a forbidden shape.
-fn return_forbidden(return_type: &ReturnType) -> Option<ForbiddenShape> {
-    match return_type {
+fn return_forbidden(output: &ReturnType) -> Option<ForbiddenShape> {
+    match output {
         ReturnType::Default => None,
         ReturnType::Type(_, ty) => ForbiddenShape::from_type(ty),
     }

@@ -95,7 +95,7 @@ fn records_each_source_with_key_value_and_origin() {
     assert!(
         assignment(&default.audit, "paths.data_dir")
             .detail
-            .resolved_value
+            .value
             .contains("/default")
     );
 
@@ -110,7 +110,7 @@ fn records_each_source_with_key_value_and_origin() {
     assert!(
         assignment(&cli.audit, "paths.data_dir")
             .detail
-            .resolved_value
+            .value
             .contains("/cli")
     );
     assert_eq!(
@@ -118,9 +118,7 @@ fn records_each_source_with_key_value_and_origin() {
         AssignmentSource::Set
     );
     assert_eq!(
-        assignment(&cli.audit, "diagnostics.level")
-            .detail
-            .resolved_value,
+        assignment(&cli.audit, "diagnostics.level").detail.value,
         "4"
     );
 
@@ -136,7 +134,7 @@ fn records_each_source_with_key_value_and_origin() {
         assert!(
             assignment(&env.audit, "paths.data_dir")
                 .detail
-                .resolved_value
+                .value
                 .contains("/env")
         );
     });
@@ -159,7 +157,7 @@ fn records_each_source_with_key_value_and_origin() {
     assert!(
         assignment(&file.audit, "paths.data_dir")
             .detail
-            .resolved_value
+            .value
             .contains("/file")
     );
 }
@@ -197,7 +195,7 @@ fn secret_value_is_redacted_in_audit_output() {
     let token = assignment(&loaded.audit, "paths.token");
 
     assert!(token.detail.secret);
-    assert_eq!(token.detail.resolved_value, "[redacted]");
+    assert_eq!(token.detail.value, "[redacted]");
 
     let buffer = Buffer::default();
     let subscriber = tracing_subscriber::fmt()
@@ -227,13 +225,13 @@ fn dynamic_builder_assignments_are_recorded_and_redactable() {
     let visible = assignment(&loaded.audit, "paths.runtime");
 
     assert_eq!(visible.source, AssignmentSource::Dynamic);
-    assert_eq!(visible.detail.resolved_value, "/runtime");
+    assert_eq!(visible.detail.value, "/runtime");
     assert!(!visible.detail.secret);
 
     let secret = assignment(&loaded.audit, "paths.runtime_secret");
 
     assert_eq!(secret.source, AssignmentSource::Dynamic);
-    assert_eq!(secret.detail.resolved_value, "[redacted]");
+    assert_eq!(secret.detail.value, "[redacted]");
     assert!(secret.detail.secret);
     assert!(!format!("{:?}", loaded.audit).contains("raw-secret"));
 }

@@ -117,3 +117,38 @@ fn naming_rules_reject_owner_prefixed_members() {
                 && !message.contains("for example `type`"))
     );
 }
+
+#[test]
+fn naming_findings_are_suggestions_without_failures() {
+    let content = "//! Fixture module.\n\n/// Sample record for naming.\npub struct Sample {\n    /// Field holding information.\n    pub thing: u8,\n}\n";
+    let fixture = std::env::temp_dir().join(format!("repo-kit-naming-{}", std::process::id()));
+
+    std::fs::create_dir_all(fixture.join("src")).expect("create fixture root");
+    std::fs::write(fixture.join("src").join("sample.rs"), content).expect("write fixture");
+
+    let report = crate::Config {
+        roots: vec![fixture.clone()],
+        ..crate::Config::default()
+    }
+    .check_report();
+
+    assert!(report.is_ok(), "{:?}", report.failures);
+    assert!(
+        report.suggestions.iter().any(|suggestion| {
+            suggestion.contains("suggestion:")
+                && suggestion.contains("`thing` is a placeholder name")
+        }),
+        "{:?}",
+        report.suggestions
+    );
+    assert!(
+        !report
+            .warnings
+            .iter()
+            .any(|warning| warning.contains("`thing`")),
+        "{:?}",
+        report.warnings
+    );
+
+    let _ = std::fs::remove_dir_all(&fixture);
+}

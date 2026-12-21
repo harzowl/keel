@@ -73,18 +73,14 @@ fn enabling_one_toggle_disables_the_other() {
     assert!(settings.set_in_ui_value(
         "graphics",
         "bloom",
-        repo_tools::config::UiValue::Bool {
-            setting_value: true
-        }
+        repo_tools::config::UiValue::Bool { value: true }
     ));
     assert!(settings.graphics.bloom);
     assert!(!settings.graphics.hdr);
     assert!(settings.set_in_ui_value(
         "graphics",
         "hdr",
-        repo_tools::config::UiValue::Bool {
-            setting_value: true
-        }
+        repo_tools::config::UiValue::Bool { value: true }
     ));
     assert!(settings.graphics.hdr);
     assert!(!settings.graphics.bloom);

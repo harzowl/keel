@@ -10,11 +10,11 @@ use syn::{ExprCall, ExprStruct, Member};
 use crate::Config;
 use crate::tokens::has_test_attribute;
 
-mod constant;
 mod event;
+mod value;
 
-use constant::{constant_value, is_ignored_type, is_test_path, normalized_path};
 use event::{Event, EventKind, EventSite, Failure, FieldValue, distinct_files};
+use value::{constant_value, is_ignored_type, is_test_path, normalized_path};
 
 /// Accumulates repeated-value events across production files.
 pub(crate) struct Scanner {
@@ -81,29 +81,29 @@ impl Scanner {
         let mut suppressed_targets = BTreeSet::new();
 
         for group in groups.values() {
-            let Some(earliest) = Event::earliest(group) else {
+            let Some(first) = Event::first(group) else {
                 continue;
             };
 
-            if earliest.is_full() && self.meets_threshold(group) {
-                suppressed_targets.insert(earliest.site.target.clone());
-                failures.push(earliest.failure(group));
+            if first.is_full() && self.meets_threshold(group) {
+                suppressed_targets.insert(first.site.target.clone());
+                failures.push(first.failure(group));
             }
         }
 
         for group in groups.values() {
-            let Some(earliest) = Event::earliest(group) else {
+            let Some(first) = Event::first(group) else {
                 continue;
             };
 
-            if earliest.is_full()
-                || suppressed_targets.contains(&earliest.site.target)
+            if first.is_full()
+                || suppressed_targets.contains(&first.site.target)
                 || !self.meets_threshold(group)
             {
                 continue;
             }
 
-            failures.push(earliest.failure(group));
+            failures.push(first.failure(group));
         }
 
         failures.sort_by(|left, right| {
@@ -189,23 +189,16 @@ impl Collector<'_> {
         if !call.args.is_empty() && values.iter().all(Option::is_some) {
             let args = values
                 .iter()
-                .filter_map(|normalized_value| normalized_value.clone())
+                .filter_map(|value| value.clone())
                 .collect::<Vec<_>>();
             self.push_event(&target, line, EventKind::Tuple { args });
         }
 
-        for (index, normalized_value) in values.into_iter().enumerate() {
-            let Some(normalized_value) = normalized_value else {
+        for (index, value) in values.into_iter().enumerate() {
+            let Some(value) = value else {
                 continue;
             };
-            self.push_event(
-                &target,
-                line,
-                EventKind::Argument {
-                    index,
-                    normalized_value,
-                },
-            );
+            self.push_event(&target, line, EventKind::Argument { index, value });
         }
     }
 
@@ -232,10 +225,10 @@ impl Collector<'_> {
                 continue;
             };
 
-            if let Some(normalized_value) = constant_value(&field.expr) {
+            if let Some(value) = constant_value(&field.expr) {
                 fields.push(FieldValue {
                     field: ident.to_string(),
-                    normalized_value,
+                    value,
                 });
             }
         }
@@ -250,7 +243,7 @@ impl Collector<'_> {
         fields.sort_by(|left, right| {
             left.field
                 .cmp(&right.field)
-                .then(left.normalized_value.cmp(&right.normalized_value))
+                .then(left.value.cmp(&right.value))
         });
 
         self.push_event(
@@ -267,7 +260,7 @@ impl Collector<'_> {
                 line,
                 EventKind::Field {
                     field: entry.field,
-                    normalized_value: entry.normalized_value,
+                    value: entry.value,
                 },
             );
         }

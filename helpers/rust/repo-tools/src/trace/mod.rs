@@ -407,9 +407,9 @@ fn install_panic_hook(target: &str) {
     let default = std::panic::take_hook();
 
     PANIC_HOOK.call_once(move || {
-        std::panic::set_hook(Box::new(move |panic_info| {
-            tracing::error!(target: "repo_tools::trace", panic_target = %target, info = %panic_info, "panic");
-            default(panic_info);
+        std::panic::set_hook(Box::new(move |info| {
+            tracing::error!(target: "repo_tools::trace", panic_target = %target, %info, "panic");
+            default(info);
         }));
     });
 }
@@ -418,7 +418,7 @@ fn install_panic_hook(target: &str) {
 #[derive(Default)]
 pub struct FrameTimer {
     /// Previous frame timestamp; absent until the second frame.
-    previous_frame: Option<Instant>,
+    last: Option<Instant>,
 }
 
 impl FrameTimer {
@@ -431,9 +431,9 @@ impl FrameTimer {
     /// Records one frame boundary and emits a trace event after the first frame.
     pub fn record(&mut self) -> Option<u64> {
         let now = Instant::now();
-        let previous_frame = self.previous_frame.replace(now)?;
+        let last = self.last.replace(now)?;
         let micros = now
-            .duration_since(previous_frame)
+            .duration_since(last)
             .as_micros()
             .min(u128::from(u64::MAX)) as u64;
 

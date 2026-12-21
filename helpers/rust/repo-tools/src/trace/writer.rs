@@ -7,8 +7,8 @@ pub(super) struct TraceWriter<W> {
     /// Destination writer; the opening bracket is written in `new`.
     writer: W,
 
-    /// Whether a previous event was written, so a separator comes first.
-    has_previous_event: bool,
+    /// Suppresses the comma before the first event.
+    first: bool,
 
     /// Once set, later writes and `finish` are ignored.
     finished: bool,
@@ -45,7 +45,7 @@ impl<W: Write> TraceWriter<W> {
 
         Self {
             writer,
-            has_previous_event: false,
+            first: true,
             finished: false,
         }
     }
@@ -142,11 +142,11 @@ impl<W: Write> TraceWriter<W> {
 
     /// Writes the separator before every event except the first.
     fn separator(&mut self) -> io::Result<()> {
-        if self.has_previous_event {
+        if !self.first {
             self.writer.write_all(b",\n")?;
         }
 
-        self.has_previous_event = true;
+        self.first = false;
 
         Ok(())
     }
@@ -173,10 +173,10 @@ impl<W: Write> TraceWriter<W> {
 }
 
 /// Writes one JSON string escaping quotes, backslashes and control bytes.
-fn write_json_string(writer: &mut impl Write, json_text: &str) -> io::Result<()> {
+fn write_json_string(writer: &mut impl Write, value: &str) -> io::Result<()> {
     writer.write_all(b"\"")?;
 
-    for byte in json_text.bytes() {
+    for byte in value.bytes() {
         match byte {
             b'"' => writer.write_all(b"\\\"")?,
             b'\\' => writer.write_all(b"\\\\")?,
