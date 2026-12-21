@@ -45,19 +45,9 @@ Verified: <criterion> -> <command> -> <observed result>
 Unverified or gaps: <criterion> -> <issue reference or question>
 ```
 
-When reporting completion, append the mandatory final rules checklist from section 6 as the final section of the response.
-
 - List every check that failed, was not run or was blocked by the environment. Do not summarize it as passing.
 - Track remaining gaps under [git](git.md) and list questions that need the user's decision.
 - Do not describe work as done, running or checked when it was not.
-
-## 6. Report the final rules checklist
-
-Passing `tools/check.sh` is necessary but not sufficient. Before reporting completion, fully re-check `AGENTS.md`, [`rules/README.md`](../README.md) and every related rule document for the work in scope, and review the complete change against every applicable rule rather than only the automated checks. This review is mandatory and necessary for a reason; no workaround or shortcut may skip it.
-
-At the very end of the final response, provide a checklist of every rule section with `- [x]` when the rule is not broken and `- [ ]` when the rule is broken. Generate the section list with `python3 helpers/python/rule_checklist.py --root .` in `repo-kit` or `python3 docs/repo-kit/helpers/python/rule_checklist.py --root .` in a consumer repository, and pass any repository-local rule documents explicitly.
-
-If any rule is marked `- [ ]`, fix the problem, retry, review every rule again and re-report the checklist. Do not report completion while any rule remains broken.
 
 ## Stop and ask
 
