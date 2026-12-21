@@ -4,6 +4,7 @@ use super::*;
 
 mod builders;
 mod builders_conditional;
+mod cli_args;
 mod layout;
 mod names;
 mod ownership;
@@ -315,7 +316,7 @@ fn const_rules_reject_variant_like_constant_groups() {
 fn scalability_messages(source: &str) -> Vec<String> {
     let file: syn::File = syn::parse_str(source).expect("parse");
     let mut scanner = scalability::Scanner::new();
-    scanner.scan(&file, false);
+    scanner.scan_with_options(&file, true, false);
 
     scanner
         .finish()
