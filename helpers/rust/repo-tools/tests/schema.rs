@@ -481,3 +481,20 @@ input_dir = "/from-config-dir"
         assert_eq!(settings.paths.input_dir, PathBuf::from("/from-config-dir"));
     });
 }
+
+#[test]
+fn generated_command_handles_version_flag() {
+    let error = Settings::command()
+        .try_get_matches_from(["example", "--version"])
+        .expect_err("version exits through clap");
+
+    assert_eq!(error.kind(), clap::error::ErrorKind::DisplayVersion);
+    assert!(
+        error
+            .render()
+            .to_string()
+            .contains(env!("CARGO_PKG_VERSION")),
+        "{}",
+        error.render()
+    );
+}
