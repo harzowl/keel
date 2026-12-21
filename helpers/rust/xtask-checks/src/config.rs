@@ -74,15 +74,6 @@ pub struct Config {
     /// Maximum fields sharing one outer container family; zero disables the check.
     pub max_container_bag_fields: usize,
 
-    /// Whether near-duplicate struct signatures are reported.
-    pub check_similar_structs: bool,
-
-    /// Minimum shared fields required for two structs to overlap.
-    pub similar_struct_min_shared: usize,
-
-    /// Minimum percentage overlap required for two structs to report.
-    pub similar_struct_min_percent: usize,
-
     /// Occurrences that trigger a repeated-value finding at the default file threshold.
     pub repeated_value_min_occurrences: usize,
 
@@ -139,9 +130,6 @@ impl Default for Config {
             check_struct_size: true,
             max_struct_fields: 12,
             max_container_bag_fields: 8,
-            check_similar_structs: true,
-            similar_struct_min_shared: 4,
-            similar_struct_min_percent: 75,
             repeated_value_min_occurrences: 4,
             repeated_value_min_files: 2,
             repeated_value_cross_file_occurrences: 3,
