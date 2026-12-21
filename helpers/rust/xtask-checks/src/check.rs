@@ -10,6 +10,8 @@ use proc_macro2::TokenStream;
 use quote::ToTokens;
 use syn::spanned::Spanned;
 
+mod modules;
+
 use crate::api;
 use crate::config::Config;
 use crate::consts;
@@ -22,13 +24,16 @@ use crate::tokens::{
     contains_clippy_suppression, contains_unsafe, flatten, is_crate_root, is_test_support,
     max_brace_depth,
 };
+use modules::{collect_files, external_test_modules};
 
 /// Runs every configured repository check.
 pub(crate) fn run(config: &Config) -> Vec<String> {
-    let mut check = Check::new(config);
+    let files = collect_files(&config.roots);
+    let test_files = external_test_modules(&files);
+    let mut check = Check::new(config, test_files);
 
-    for root in &config.roots {
-        check.walk(root);
+    for path in &files {
+        check.file(path);
     }
 
     let shadows = std::mem::take(&mut check.shadows);
@@ -63,6 +68,9 @@ struct Check<'a> {
 
     /// Repeated constant constructor arguments and struct-literal fields.
     repeated: repeated::Scanner,
+
+    /// Files that are external modules compiled only under `#[cfg(test)]`.
+    test_files: HashSet<PathBuf>,
 }
 
 /// One token window recorded for duplicate detection.
@@ -79,7 +87,7 @@ struct Window {
 
 impl<'a> Check<'a> {
     /// Builds a scanner for one configured run.
-    fn new(config: &'a Config) -> Self {
+    fn new(config: &'a Config, test_files: HashSet<PathBuf>) -> Self {
         Self {
             config,
             failures: Vec::new(),
@@ -91,26 +99,13 @@ impl<'a> Check<'a> {
                 config.check_layout_tables,
             ),
             repeated: repeated::Scanner::new(config),
+            test_files,
         }
     }
 
-    /// Walks a directory and checks every Rust source file under it.
-    fn walk(&mut self, dir: &Path) {
-        let Ok(entries) = fs::read_dir(dir) else {
-            return;
-        };
-
-        for entry in entries.flatten() {
-            let path = entry.path();
-
-            if path.is_dir() {
-                if path.file_name().and_then(|name| name.to_str()) != Some("target") {
-                    self.walk(&path);
-                }
-            } else if path.extension().and_then(|ext| ext.to_str()) == Some("rs") {
-                self.file(&path);
-            }
-        }
+    /// Returns whether a path is test support or a cfg(test) external module.
+    fn test_support(&self, path: &Path) -> bool {
+        is_test_support(path) || self.test_files.contains(path)
     }
 
     /// Runs every per-file check: size, safety, docs, spacing, shapes and duplicates.
@@ -154,7 +149,7 @@ impl<'a> Check<'a> {
             self.unsafe_justified(path, &text);
         }
 
-        if !is_test_support(path) {
+        if !self.test_support(path) {
             for failure in docs::failures(&parsed) {
                 self.fail(path, failure.line, failure.message);
             }
@@ -172,7 +167,7 @@ impl<'a> Check<'a> {
 
     /// Runs API, scalability, constant and shadow rules on one parsed file.
     fn parsed_rules(&mut self, path: &Path, parsed: &syn::File) {
-        let test_support = is_test_support(path);
+        let test_support = self.test_support(path);
 
         if self.config.check_api {
             for violation in api::failures(parsed, test_support) {
