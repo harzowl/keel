@@ -66,6 +66,14 @@ struct CheckArgs {
     #[arg(long)]
     no_layout_tables: bool,
 
+    /// Enable crate-visible free function ownership checks.
+    #[arg(long)]
+    function_ownership: bool,
+
+    /// Repository-relative path prefix exempt from function ownership checks; repeatable.
+    #[arg(long = "function-ownership-exempt")]
+    function_ownership_exempt: Vec<PathBuf>,
+
     /// Occurrences that trigger a repeated-value finding at the default threshold.
     #[arg(long)]
     repeated_value_min_occurrences: Option<usize>,
@@ -135,9 +143,16 @@ impl CheckArgs {
             config.check_layout_tables = false;
         }
 
+        if self.function_ownership {
+            config.check_function_ownership = true;
+        }
+
         config
             .repeated_value_exempt_prefixes
             .extend(self.repeated_value_exempt);
+        config
+            .ownership_exempt_prefixes
+            .extend(self.function_ownership_exempt);
 
         Ok(config)
     }

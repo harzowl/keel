@@ -1,0 +1,203 @@
+//! Function ownership rules for constructors, mutators and owner-first helpers.
+
+mod collect;
+mod resolve;
+
+use std::collections::HashSet;
+use std::path::{Path, PathBuf};
+
+/// One function ownership failure ready for the main source checker.
+pub(crate) struct Failure {
+    /// Source file that declares the offending function.
+    pub(crate) path: PathBuf,
+
+    /// Line where the function is declared.
+    pub(crate) line: usize,
+
+    /// Human-readable placement guidance.
+    pub(crate) message: String,
+}
+
+/// Identity of one workspace-local type declaration.
+#[derive(Clone, Debug, Hash, PartialEq, Eq)]
+pub(super) struct TypeKey {
+    /// Crate identifier derived from the package manifest.
+    pub(super) crate_name: String,
+
+    /// Module path inside the crate.
+    pub(super) module: Vec<String>,
+
+    /// Declared type name.
+    pub(super) name: String,
+}
+
+/// One workspace-local type declaration.
+#[derive(Clone)]
+pub(super) struct TypeDecl {
+    /// Workspace identity of the type.
+    pub(super) key: TypeKey,
+
+    /// Imports active in the declaring module.
+    pub(super) imports: Vec<ImportBinding>,
+
+    /// Raw field types used to recognize aggregate owners.
+    pub(super) field_types: Vec<syn::Type>,
+}
+
+/// One active name import inside a module.
+#[derive(Clone, Debug)]
+pub(super) struct ImportBinding {
+    /// Local alias visible in the module.
+    pub(super) alias: String,
+
+    /// Raw path segments named by the import.
+    pub(super) target: Vec<String>,
+
+    /// Whether this is a glob import.
+    pub(super) glob: bool,
+}
+
+/// Module context for resolving type names.
+#[derive(Clone, Debug)]
+pub(super) struct TypeScope {
+    /// Crate that owns the current module.
+    pub(super) crate_name: String,
+
+    /// Module path inside the crate.
+    pub(super) module: Vec<String>,
+
+    /// Imports active in the current module.
+    pub(super) imports: Vec<ImportBinding>,
+}
+
+/// First parameter type after references and parentheses were stripped.
+#[derive(Clone)]
+pub(super) struct FirstParam {
+    /// Parameter type without outer references.
+    pub(super) ty: syn::Type,
+
+    /// Whether the outer parameter was a reference.
+    pub(super) borrowed: bool,
+
+    /// Whether the outer reference was mutable.
+    pub(super) mutable: bool,
+}
+
+/// One crate-visible free function declaration.
+#[derive(Clone)]
+pub(super) struct FunctionDecl {
+    /// Source file of the function.
+    pub(super) path: PathBuf,
+
+    /// Line of the function name.
+    pub(super) line: usize,
+
+    /// Function identifier.
+    pub(super) name: String,
+
+    /// Module context for resolving names.
+    pub(super) scope: TypeScope,
+
+    /// Generic type parameter names that shadow local types.
+    pub(super) generic_params: Vec<String>,
+
+    /// First parameter when the function takes one.
+    pub(super) first_param: Option<FirstParam>,
+
+    /// Explicit return type when present.
+    pub(super) return_type: Option<syn::Type>,
+}
+
+/// One crate-visible associated function without a receiver.
+#[derive(Clone)]
+pub(super) struct AssociatedDecl {
+    /// Source file of the associated function.
+    pub(super) path: PathBuf,
+
+    /// Line of the function name.
+    pub(super) line: usize,
+
+    /// Associated function identifier.
+    pub(super) name: String,
+
+    /// Implementing local type.
+    pub(super) owner: syn::Type,
+
+    /// Module context for resolving names.
+    pub(super) scope: TypeScope,
+
+    /// Generic type parameter names from the impl and method.
+    pub(super) generic_params: Vec<String>,
+
+    /// Explicit return type when present.
+    pub(super) return_type: Option<syn::Type>,
+}
+
+/// Accumulates workspace types and signatures for resolution in a finish pass.
+#[derive(Default)]
+pub(crate) struct Scanner {
+    /// Collected local type declarations.
+    pub(super) types: Vec<TypeDecl>,
+
+    /// Collected crate-visible free functions.
+    pub(super) functions: Vec<FunctionDecl>,
+
+    /// Collected crate-visible associated functions.
+    pub(super) associated: Vec<AssociatedDecl>,
+
+    /// Crate identifiers observed in the scanned roots.
+    pub(super) crates: HashSet<String>,
+}
+
+impl Scanner {
+    /// Builds an empty ownership scanner.
+    pub(crate) fn new() -> Self {
+        Self::default()
+    }
+
+    /// Records declarations and signatures from one production source file.
+    pub(crate) fn file(&mut self, path: &Path, file: &syn::File) {
+        if skip_path(path) {
+            return;
+        }
+
+        collect::collect_file(self, path, file);
+    }
+
+    /// Resolves all recorded signatures and returns sorted ownership failures.
+    pub(crate) fn finish(self, exempt_prefixes: &[PathBuf]) -> Vec<Failure> {
+        resolve::check_workspace(self, exempt_prefixes)
+    }
+
+    /// Records one local type declaration.
+    pub(super) fn add_type(&mut self, decl: TypeDecl) {
+        self.types.push(decl);
+    }
+
+    /// Records one crate-visible free function.
+    pub(super) fn add_function(&mut self, decl: FunctionDecl) {
+        self.functions.push(decl);
+    }
+
+    /// Records one crate-visible associated function.
+    pub(super) fn add_associated(&mut self, decl: AssociatedDecl) {
+        self.associated.push(decl);
+    }
+
+    /// Records one observed crate identifier.
+    pub(super) fn add_crate(&mut self, crate_name: &str) {
+        self.crates.insert(crate_name.to_owned());
+    }
+}
+
+/// Returns whether a file belongs to tests, examples, benches or test support.
+fn skip_path(path: &Path) -> bool {
+    path.components().any(|component| {
+        let name = component.as_os_str().to_string_lossy();
+
+        matches!(name.as_ref(), "tests" | "examples" | "benches")
+            || name == "test-support"
+            || name.ends_with("-test-support")
+            || name.ends_with("_test_support")
+    })
+}
