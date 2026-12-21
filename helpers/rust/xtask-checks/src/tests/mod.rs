@@ -1,6 +1,6 @@
 use super::*;
 
-fn spacing_failures(text: &str) -> Vec<(usize, &'static str)> {
+fn spacing_failures(text: &str) -> Vec<spacing::SpacingFailure> {
     spacing::failures(text)
 }
 
@@ -51,7 +51,7 @@ fn statement_spacing_messages(text: &str) -> Vec<String> {
 
     spacing::statement_failures(&file)
         .into_iter()
-        .map(|(_, message)| message)
+        .map(|failure| failure.message.to_string())
         .collect()
 }
 
@@ -123,6 +123,144 @@ fn api_rules_reject_unnamed_enum_variants() {
             .iter()
             .any(|message| message.contains("unnamed fields"))
     );
+}
+
+#[test]
+fn api_rules_reject_private_and_public_array_fields() {
+    let messages = api_messages(
+        "pub struct Public { pub values: [f32; 3] }\nstruct Private { values: [u8; 2] }\nunion Shared { raw: [u8; 4] }\n",
+    );
+
+    assert_eq!(messages.len(), 3, "{messages:?}");
+    assert!(
+        messages
+            .iter()
+            .all(|message| message.contains("fixed-size array"))
+    );
+}
+
+#[test]
+fn api_rules_reject_tuple_fields_tuple_structs_and_variants() {
+    let messages = api_messages(
+        "pub struct Spawn { pub position: (f32, f32, f32) }\npub struct DiagnosticId(u32);\npub enum Target { Point(f32, f32), Named { value: (u8, u8) } }\n",
+    );
+
+    assert!(
+        messages
+            .iter()
+            .any(|message| message.contains("Spawn::position uses a tuple"))
+    );
+    assert!(
+        messages
+            .iter()
+            .any(|message| message.contains("DiagnosticId has unnamed fields"))
+    );
+    assert!(
+        messages
+            .iter()
+            .any(|message| message.contains("Point has unnamed fields"))
+    );
+    assert!(
+        messages
+            .iter()
+            .any(|message| message.contains("Named::value uses a tuple"))
+    );
+}
+
+#[test]
+fn api_rules_reject_nested_and_one_element_shapes() {
+    let messages = api_messages(
+        "struct Nested { wrapped: Option<Result<[u8; 4], ()>>, callback: fn((u8, u8)) -> [u8; 2] }\ntype Single = (u8,);\ntype Unit = ();\ntype Arr = [u8; 3];\nfn unit() -> () {}\n",
+    );
+
+    assert_eq!(messages.len(), 4, "{messages:?}");
+    assert!(
+        messages
+            .iter()
+            .any(|message| message.contains("Nested::wrapped uses a fixed-size array"))
+    );
+    assert!(
+        messages
+            .iter()
+            .any(|message| message.contains("Nested::callback uses a tuple"))
+    );
+    assert!(
+        messages
+            .iter()
+            .any(|message| message.contains("type alias Single uses a tuple"))
+    );
+    assert!(
+        messages
+            .iter()
+            .any(|message| message.contains("type alias Arr uses a fixed-size array"))
+    );
+}
+
+#[test]
+fn api_rules_reject_forbidden_function_boundaries() {
+    let messages = api_messages(
+        "pub fn place(bounds: (f32, f32, f32, f32)) {}\npub fn geometry() -> ([f32; 3], (f32, f32)) {}\nstruct Camera;\nimpl Camera { fn set(&mut self, offset: [f32; 3]) -> (f32, f32) { (0.0, 0.0) } }\ntrait Render { fn span(&self, bounds: (u8, u8)); type Shape = [u8; 4]; }\nimpl Render for Camera { fn span(&self, bounds: (u8, u8)) {} }\n",
+    );
+
+    assert!(
+        messages
+            .iter()
+            .any(|message| message.contains("place argument `bounds` uses a tuple"))
+    );
+    assert!(
+        messages
+            .iter()
+            .any(|message| message.contains("geometry returns a tuple"))
+    );
+    assert!(
+        messages
+            .iter()
+            .any(|message| message.contains("set argument `offset` uses a fixed-size array"))
+    );
+    assert!(
+        messages
+            .iter()
+            .any(|message| message.contains("set returns a tuple"))
+    );
+    assert!(
+        messages
+            .iter()
+            .any(|message| message.contains("span argument `bounds` uses a tuple"))
+    );
+    assert!(
+        messages
+            .iter()
+            .any(|message| message.contains("type alias Shape uses a fixed-size array"))
+    );
+}
+
+#[test]
+fn api_rules_allow_local_tuple_and_array_temporaries() {
+    let messages = api_messages(
+        "pub fn sample(x: f32, y: f32) -> f32 {\n    let scaled = (x * 0.5, y * 0.5);\n    let (first, second) = scaled;\n    let bytes: [u8; 4] = [1, 2, 3, 4];\n    let value = u32::from_le_bytes(bytes);\n\n    first + second + value as f32\n}\n",
+    );
+
+    assert!(messages.is_empty(), "{messages:?}");
+}
+
+#[test]
+fn api_rules_skip_test_support_and_cfg_test_items() {
+    let file: syn::File = syn::parse_str(
+        "pub struct Sample { pub values: [f32; 3] }\npub struct TestOnly(u32);\n#[cfg(test)]\nmod tests { struct Hidden { values: [u8; 2] } fn helper(bounds: (u8, u8)) -> [u8; 2] { [0, 0] } }\n#[test]\nfn check(bounds: (u8, u8)) {}\n",
+    )
+    .expect("parse");
+
+    let test_messages: Vec<_> = api::failures(&file, true)
+        .into_iter()
+        .map(|violation| violation.message)
+        .collect();
+    assert!(test_messages.is_empty(), "{test_messages:?}");
+
+    let production: Vec<_> = api::failures(&file, false)
+        .into_iter()
+        .map(|violation| violation.message)
+        .collect();
+    assert_eq!(production.len(), 2, "{production:?}");
 }
 
 #[test]

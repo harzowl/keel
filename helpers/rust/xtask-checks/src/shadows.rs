@@ -47,6 +47,27 @@ struct Table {
     line: usize,
 }
 
+/// One hand-written layout table with its source line and constant name.
+struct LayoutTable {
+    /// Line where the constant starts.
+    line: usize,
+
+    /// Constant identifier holding the table.
+    ident: String,
+}
+
+/// One literal branch string with its source line and optional string value.
+struct PatternLiteral {
+    /// Line where the literal starts.
+    line: usize,
+
+    /// Normalized literal token text used as a key.
+    key: String,
+
+    /// Decoded string value for `Lit::Str` literals.
+    string: Option<String>,
+}
+
 /// Accumulates mapping tables and literal branches across the workspace.
 #[derive(Default)]
 pub(crate) struct Scanner {
@@ -104,12 +125,13 @@ impl Scanner {
             return;
         }
 
-        for (line, ident) in checker.layout_tables {
+        for table in checker.layout_tables {
             checker.scanner.failures.push(Failure {
                 path: path.to_path_buf(),
-                line,
+                line: table.line,
                 message: format!(
-                    "{ident} is a hand-written record layout table paired with positional reads; generate the schema from the annotated field owner instead (One definition)"
+                    "{} is a hand-written record layout table paired with positional reads; generate the schema from the annotated field owner instead (One definition)",
+                    table.ident
                 ),
             });
         }
@@ -198,8 +220,8 @@ struct FileChecker<'a> {
     /// Workspace-wide accumulator.
     scanner: &'a mut Scanner,
 
-    /// Hand-written layout tables found in this file, with their line and name.
-    layout_tables: Vec<(usize, String)>,
+    /// Hand-written layout tables found in this file.
+    layout_tables: Vec<LayoutTable>,
 
     /// Count of fixed literal-index reads in this file.
     positional_reads: usize,
@@ -211,13 +233,13 @@ impl FileChecker<'_> {
         let mut literals = Vec::new();
         collect_pattern_literals(pat, &mut literals);
 
-        for (line, key, string) in literals {
-            keys.insert(key);
+        for literal in literals {
+            keys.insert(literal.key);
 
-            if let Some(value) = string {
+            if let Some(value) = literal.string {
                 self.scanner.uses.push(LiteralUse {
                     path: self.path.to_path_buf(),
-                    line,
+                    line: literal.line,
                     value,
                 });
             }
@@ -262,7 +284,10 @@ impl FileChecker<'_> {
             return;
         }
 
-        self.layout_tables.push((line, ident.to_string()));
+        self.layout_tables.push(LayoutTable {
+            line,
+            ident: ident.to_string(),
+        });
     }
 
     /// Records a non-test constant's layout table.
@@ -381,14 +406,18 @@ impl<'ast> Visit<'ast> for FileChecker<'_> {
 }
 
 /// Collects string pattern keys and their source lines.
-fn collect_pattern_literals(pat: &Pat, out: &mut Vec<(usize, String, Option<String>)>) {
+fn collect_pattern_literals(pat: &Pat, out: &mut Vec<PatternLiteral>) {
     match pat {
         Pat::Lit(lit) => {
             let Lit::Str(text) = &lit.lit else {
                 return;
             };
             let key = lit.lit.to_token_stream().to_string();
-            out.push((text.span().start().line, key, Some(text.value())));
+            out.push(PatternLiteral {
+                line: text.span().start().line,
+                key,
+                string: Some(text.value()),
+            });
         }
         Pat::Or(or) => {
             for case in &or.cases {

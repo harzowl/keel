@@ -15,6 +15,16 @@ pub(crate) struct Failure {
     pub(crate) message: String,
 }
 
+/// One explicit struct-literal field name and its normalized constant value.
+#[derive(Debug, Clone)]
+pub(super) struct FieldValue {
+    /// Field name from the struct literal.
+    pub(super) field: String,
+
+    /// Normalized constant value assigned to the field.
+    pub(super) value: String,
+}
+
 /// Kind of repeated constant occurrence recorded for one target type.
 #[derive(Debug, Clone)]
 pub(super) enum EventKind {
@@ -35,8 +45,8 @@ pub(super) enum EventKind {
 
     /// All explicit constant fields of one struct literal.
     Fields {
-        /// Sorted field name and normalized value pairs.
-        fields: Vec<(String, String)>,
+        /// Sorted field values assigned by the literal.
+        fields: Vec<FieldValue>,
     },
 
     /// One explicit constant field of one struct literal.
@@ -76,7 +86,7 @@ impl Event {
             EventKind::Fields { fields } => {
                 let rendered = fields
                     .iter()
-                    .map(|(field, value)| format!("{field}={value}"))
+                    .map(|entry| format!("{}={}", entry.field, entry.value))
                     .collect::<Vec<_>>()
                     .join(",");
 
@@ -115,7 +125,7 @@ impl Event {
             EventKind::Fields { fields } => {
                 let rendered = fields
                     .iter()
-                    .map(|(field, value)| format!("{field}: {value}"))
+                    .map(|entry| format!("{}: {}", entry.field, entry.value))
                     .collect::<Vec<_>>()
                     .join(", ");
 
