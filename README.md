@@ -112,6 +112,8 @@ Existing consumers migrate once by running bootstrap to create `.repo-kit.toml`,
 
 The pre-push hook calls `helpers/shell/repo-kit check-push`. That shared helper blocks pushes to protected branches (`main`/`master`), rejects branches that do not match `<type>/<issue>-<slug>`, blocks a stale repo-kit pin, and refuses to pass when the upstream ref cannot be read.
 
+The shared `commit-msg` hook blocks `feat` and `fix` commits that stage more than five files, so larger changes are split into atomic commits.
+
 ## Self-hosting
 
 This repository follows its own rules. Read `AGENTS.md` and run `tools/check.sh` before committing; hooks and CI run the same checks. Nothing in this repository names a consumer repository or contains private information; `helpers/python/hygiene.py` enforces that.

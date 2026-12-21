@@ -49,6 +49,7 @@
 - Plan the commit list before writing code. Each commit has one purpose, one `type(scope)` and a file set you can describe without the word "and".
 - Every commit builds and passes its own tests on its own. Never make a later commit repair an earlier one in the same series.
 - Keep the file set narrow. A commit that touches several crates is a signal to split. The only exceptions are a coordinated interface change (the signature plus every caller in one step), a workspace-wide rename, or a dependency that the same change requires.
+- A `feat` or `fix` commit touches at most five files. Split larger changes into atomic commits; the shared `commit-msg` hook blocks `feat` and `fix` commits that stage more than five files.
 - Never bundle:
   - two subsystems;
   - a feature with an unrelated refactor or cleanup;
