@@ -127,7 +127,6 @@ pub struct TraceSelection {
     pub groups: Vec<String>,
 }
 
-// xtask: exempt mixed-fields (config-record): trace options keep selection policy beside transport defaults by design
 /// Repository-specific options for the shared trace stack.
 #[derive(Debug, Clone, bon::Builder)]
 pub struct TraceOptions {

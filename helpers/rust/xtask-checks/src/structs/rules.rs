@@ -2,7 +2,6 @@
 
 use std::collections::{HashMap, HashSet};
 
-use super::exemptions::{ExemptionRecord, Rule};
 use super::types::{CONTAINER_FAMILIES, FieldKind};
 use super::{Failure, Record};
 
@@ -12,43 +11,20 @@ pub(super) fn push_failures(
     workspace: &HashSet<String>,
     max_fields: usize,
     max_container_bag: usize,
-    exemptions: &mut [ExemptionRecord],
     failures: &mut Vec<Failure>,
 ) {
     for record in records {
-        field_budget(record, max_fields, exemptions, failures);
-        container_bag(record, max_container_bag, exemptions, failures);
-        mixed_composition(record, workspace, exemptions, failures);
+        field_budget(record, max_fields, failures);
+        container_bag(record, max_container_bag, failures);
+        mixed_composition(record, workspace, failures);
     }
-}
-
-/// Marks an item exemption as used and reports whether it was present.
-fn consume(record: &Record, rule: Rule, exemptions: &mut [ExemptionRecord]) -> bool {
-    let Some(index) = record.exemptions.get(&rule) else {
-        return false;
-    };
-
-    if let Some(exemption) = exemptions.get_mut(*index) {
-        exemption.used = true;
-    }
-
-    true
 }
 
 /// Enforces the field count budget on one record.
-fn field_budget(
-    record: &Record,
-    max_fields: usize,
-    exemptions: &mut [ExemptionRecord],
-    failures: &mut Vec<Failure>,
-) {
+fn field_budget(record: &Record, max_fields: usize, failures: &mut Vec<Failure>) {
     let count = record.fields.len();
 
     if count <= max_fields {
-        return;
-    }
-
-    if consume(record, Rule::StructFields, exemptions) {
         return;
     }
 
@@ -63,12 +39,7 @@ fn field_budget(
 }
 
 /// Enforces the per-container-family field count limit.
-fn container_bag(
-    record: &Record,
-    max_fields: usize,
-    exemptions: &mut [ExemptionRecord],
-    failures: &mut Vec<Failure>,
-) {
+fn container_bag(record: &Record, max_fields: usize, failures: &mut Vec<Failure>) {
     if max_fields == 0 {
         return;
     }
@@ -86,10 +57,6 @@ fn container_bag(
 
         if count < max_fields {
             continue;
-        }
-
-        if consume(record, Rule::ContainerBag, exemptions) {
-            return;
         }
 
         failures.push(Failure {
@@ -134,19 +101,10 @@ impl MixedLists {
 }
 
 /// Reports records that mix workspace composites with leaf fields.
-fn mixed_composition(
-    record: &Record,
-    workspace: &HashSet<String>,
-    exemptions: &mut [ExemptionRecord],
-    failures: &mut Vec<Failure>,
-) {
+fn mixed_composition(record: &Record, workspace: &HashSet<String>, failures: &mut Vec<Failure>) {
     let MixedLists { composites, leaves } = MixedLists::from_record(record, workspace);
 
     if composites.is_empty() || leaves.is_empty() {
-        return;
-    }
-
-    if consume(record, Rule::MixedFields, exemptions) {
         return;
     }
 

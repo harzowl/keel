@@ -2,7 +2,6 @@
 
 use std::collections::BTreeMap;
 
-use super::exemptions::{ExemptionRecord, Rule};
 use super::types::normalized_type;
 use super::{Failure, Record};
 
@@ -30,7 +29,6 @@ pub(super) fn push_failures(
     records: &[Record],
     min_shared: usize,
     min_percent: usize,
-    exemptions: &mut [ExemptionRecord],
     failures: &mut Vec<Failure>,
 ) {
     let candidates = build_candidates(records);
@@ -40,7 +38,7 @@ pub(super) fn push_failures(
     };
     let mut parents: Vec<usize> = (0..candidates.len()).collect();
 
-    connect_matches(&candidates, thresholds, exemptions, &mut parents);
+    connect_matches(&candidates, thresholds, &mut parents);
 
     for members in clusters(&candidates, &mut parents).values() {
         if members.len() < 2 {
@@ -70,12 +68,7 @@ fn build_candidates(records: &[Record]) -> Vec<Candidate<'_>> {
 }
 
 /// Marks matching exemptions and unions non-exempt similar structs.
-fn connect_matches(
-    candidates: &[Candidate<'_>],
-    thresholds: Thresholds,
-    exemptions: &mut [ExemptionRecord],
-    parents: &mut [usize],
-) {
+fn connect_matches(candidates: &[Candidate<'_>], thresholds: Thresholds, parents: &mut [usize]) {
     for left in 0..candidates.len() {
         for right in left + 1..candidates.len() {
             let shared = shared_count(&candidates[left].signature, &candidates[right].signature);
@@ -88,13 +81,6 @@ fn connect_matches(
                 continue;
             }
 
-            mark_exempt(candidates[left].record, exemptions);
-            mark_exempt(candidates[right].record, exemptions);
-
-            if is_exempt(candidates[left].record) || is_exempt(candidates[right].record) {
-                continue;
-            }
-
             union(parents, left, right);
         }
     }
@@ -104,11 +90,7 @@ fn connect_matches(
 fn clusters(candidates: &[Candidate<'_>], parents: &mut [usize]) -> BTreeMap<usize, Vec<usize>> {
     let mut clusters: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
 
-    for (candidate_index, candidate) in candidates.iter().enumerate() {
-        if is_exempt(candidate.record) {
-            continue;
-        }
-
+    for candidate_index in 0..candidates.len() {
         let root = find(parents, candidate_index);
 
         clusters.entry(root).or_default().push(candidate_index);
@@ -187,20 +169,6 @@ fn meets(shared: usize, max_fields: usize, thresholds: Thresholds) -> bool {
     }
 
     shared * 100 / max_fields >= thresholds.min_percent
-}
-
-/// Returns whether one record carries a valid similar-structs exemption.
-fn is_exempt(record: &Record) -> bool {
-    record.exemptions.contains_key(&Rule::SimilarStructs)
-}
-
-/// Marks the similar-structs exemption on one record as used.
-fn mark_exempt(record: &Record, exemptions: &mut [ExemptionRecord]) {
-    if let Some(index) = record.exemptions.get(&Rule::SimilarStructs)
-        && let Some(exemption) = exemptions.get_mut(*index)
-    {
-        exemption.used = true;
-    }
 }
 
 /// Unions two candidate indices when their roots differ.

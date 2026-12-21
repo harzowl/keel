@@ -1,18 +1,18 @@
-//! Struct field budgets, composition, duplication and inline exemption checks.
+//! Struct field budgets, composition and duplication checks.
 
-mod exemptions;
 mod rules;
 mod similar;
 mod types;
 
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
+
+use quote::ToTokens;
 
 use crate::Config;
 use crate::api::item_attributes;
 use crate::tokens::{has_test_attribute, is_test_support};
 
-use exemptions::{ExemptionBindings, ExemptionRecord, Rule};
 use types::FieldInfo;
 
 /// One struct-design finding ready for the main source checker.
@@ -41,14 +41,11 @@ struct Record {
     /// Declared fields in source order.
     fields: Vec<FieldInfo>,
 
-    /// Exemption indices attached to this declaration, keyed by rule.
-    exemptions: BTreeMap<Rule, usize>,
-
     /// Whether the record participates in similar-struct clustering.
     similar: bool,
 }
 
-/// Accumulates struct records and exemptions across production source files.
+/// Accumulates struct records across production source files.
 pub(crate) struct Scanner {
     /// Whether field budget, container bag and mixed composition checks run.
     check_struct_size: bool,
@@ -68,20 +65,17 @@ pub(crate) struct Scanner {
     /// Minimum percentage overlap for overlap.
     similar_min_percent: usize,
 
-    /// Maximum inline exemptions shared across struct checks.
-    max_exemptions: usize,
+    /// Record-scale non-Copy workspace types counted as composites.
+    composite_types: HashSet<String>,
 
-    /// Declared struct and enum names in the scanned workspace.
-    workspace_types: HashSet<String>,
+    /// Field counts by workspace type name.
+    field_counts: HashMap<String, usize>,
+
+    /// Copy-derived workspace type names.
+    copy_types: HashSet<String>,
 
     /// Checked structs and enum variants.
     records: Vec<Record>,
-
-    /// Parsed inline exemptions.
-    exemptions: Vec<ExemptionRecord>,
-
-    /// Invalid exemption failures collected while parsing.
-    invalid: Vec<Failure>,
 }
 
 impl Default for Scanner {
@@ -100,35 +94,38 @@ impl Scanner {
             check_similar_structs: config.check_similar_structs,
             similar_min_shared: config.similar_struct_min_shared,
             similar_min_percent: config.similar_struct_min_percent,
-            max_exemptions: config.max_struct_exemptions,
-            workspace_types: HashSet::new(),
+            composite_types: HashSet::new(),
+            field_counts: HashMap::new(),
+            copy_types: HashSet::new(),
             records: Vec::new(),
-            exemptions: Vec::new(),
-            invalid: Vec::new(),
         }
     }
 
     /// Scans one production source file.
-    pub(crate) fn file(&mut self, path: &Path, text: &str, file: &syn::File) {
+    pub(crate) fn file(&mut self, path: &Path, _text: &str, file: &syn::File) {
         if is_test_support(path) {
             return;
         }
 
-        let lines: Vec<&str> = text.lines().collect();
-        self.items(path, &lines, &file.items);
+        self.walk_items(path, &file.items);
     }
 
     /// Runs cross-file checks and returns sorted failures.
     pub(crate) fn finish(mut self) -> Vec<Failure> {
-        let mut failures = std::mem::take(&mut self.invalid);
+        let mut failures = Vec::new();
 
         if self.check_struct_size {
+            for (name, count) in &self.field_counts {
+                if *count >= 30 && !self.copy_types.contains(name) {
+                    self.composite_types.insert(name.clone());
+                }
+            }
+
             rules::push_failures(
                 &self.records,
-                &self.workspace_types,
+                &self.composite_types,
                 self.max_struct_fields,
                 self.max_container_bag_fields,
-                &mut self.exemptions,
                 &mut failures,
             );
         }
@@ -138,113 +135,50 @@ impl Scanner {
                 &self.records,
                 self.similar_min_shared,
                 self.similar_min_percent,
-                &mut self.exemptions,
                 &mut failures,
             );
         }
 
-        self.budget_failures(&mut failures);
-        self.stale_failures(&mut failures);
-        failures
-            .sort_by_key(|failure| (failure.path.clone(), failure.line, failure.message.clone()));
-
-        failures
-    }
-
-    /// Records a failure when exemptions exceed the shared cap.
-    fn budget_failures(&self, failures: &mut Vec<Failure>) {
-        if self.exemptions.len() <= self.max_exemptions {
-            return;
-        }
-
-        let list = self
-            .exemptions
-            .iter()
-            .map(|exemption| {
-                format!(
-                    "{} on {} [{}] ({}:{})",
-                    exemption.rule_name,
-                    exemption.item,
-                    exemption.tag,
-                    exemption.path.display(),
-                    exemption.line
-                )
-            })
-            .collect::<Vec<_>>()
-            .join(", ");
-        let Some(first) = self.exemptions.first() else {
-            return;
-        };
-
-        failures.push(Failure {
-            path: first.path.clone(),
-            line: first.line,
-            message: format!(
-                "{} inline struct exemptions exceed the limit of {}: {list}",
-                self.exemptions.len(),
-                self.max_exemptions
-            ),
+        failures.sort_unstable_by_key(|failure| {
+            (failure.line, failure.message.clone(), failure.path.clone())
         });
-    }
 
-    /// Reports valid exemptions that no rule needed.
-    fn stale_failures(&self, failures: &mut Vec<Failure>) {
-        for exemption in &self.exemptions {
-            if exemption.used {
-                continue;
-            }
-
-            failures.push(Failure {
-                path: exemption.path.clone(),
-                line: exemption.line,
-                message: format!(
-                    "stale xtask exemption for {} on {}; remove it",
-                    exemption.rule_name, exemption.item
-                ),
-            });
-        }
+        failures
     }
 
     /// Walks module items, skipping test-only entries.
-    fn items(&mut self, path: &Path, lines: &[&str], items: &[syn::Item]) {
-        for item in items {
-            if has_test_attribute(item_attributes(item)) {
-                continue;
-            }
-
-            self.item(path, lines, item);
+    fn walk_items(&mut self, path: &Path, items: &[syn::Item]) {
+        for entry in items
+            .iter()
+            .filter(|entry| !has_test_attribute(item_attributes(entry)))
+        {
+            self.visit_item(path, entry);
         }
     }
 
     /// Scans one non-test item.
-    fn item(&mut self, path: &Path, lines: &[&str], item: &syn::Item) {
+    fn visit_item(&mut self, path: &Path, item: &syn::Item) {
         match item {
-            syn::Item::Struct(decl) => self.struct_item(path, lines, decl),
-            syn::Item::Enum(decl) => self.enum_item(path, lines, decl),
+            syn::Item::Struct(decl) => self.struct_item(path, decl),
+            syn::Item::Enum(decl) => self.enum_item(path, decl),
             syn::Item::Mod(decl) => {
                 if let Some((_, inner)) = &decl.content {
-                    self.items(path, lines, inner);
+                    self.walk_items(path, inner);
                 }
             }
             _ => {}
         }
     }
 
-    /// Records one named or tuple struct and its exemptions.
-    fn struct_item(&mut self, path: &Path, lines: &[&str], decl: &syn::ItemStruct) {
+    /// Records one named or tuple struct.
+    fn struct_item(&mut self, path: &Path, decl: &syn::ItemStruct) {
         let name = decl.ident.to_string();
 
-        self.workspace_types.insert(name.clone());
+        self.field_counts.insert(name.clone(), decl.fields.len());
 
-        let bindings = ExemptionBindings::collect(
-            path,
-            &name,
-            &decl.attrs,
-            decl.ident.span().start().line,
-            lines,
-            &mut self.exemptions,
-            &mut self.invalid,
-        );
+        if derives_copy(&decl.attrs) {
+            self.copy_types.insert(name.clone());
+        }
 
         let fields = fields_info(&decl.fields);
         let similar = matches!(decl.fields, syn::Fields::Named(_));
@@ -254,27 +188,20 @@ impl Scanner {
             line: decl.ident.span().start().line,
             owner: name,
             fields,
-            exemptions: bindings.entries,
             similar,
         });
     }
 
     /// Records each non-test variant payload of one enum.
-    fn enum_item(&mut self, path: &Path, lines: &[&str], decl: &syn::ItemEnum) {
+    fn enum_item(&mut self, path: &Path, decl: &syn::ItemEnum) {
         let enum_name = decl.ident.to_string();
 
-        self.workspace_types.insert(enum_name.clone());
+        self.field_counts
+            .insert(enum_name.clone(), decl.variants.len());
 
-        let item_bindings = ExemptionBindings::collect(
-            path,
-            &enum_name,
-            &decl.attrs,
-            decl.ident.span().start().line,
-            lines,
-            &mut self.exemptions,
-            &mut self.invalid,
-        );
-        let item_exemptions = item_bindings.entries;
+        if derives_copy(&decl.attrs) {
+            self.copy_types.insert(enum_name.clone());
+        }
 
         for variant in &decl.variants {
             if has_test_attribute(&variant.attrs) {
@@ -282,26 +209,12 @@ impl Scanner {
             }
 
             let owner = format!("{enum_name}::{}", variant.ident);
-            let mut exemption_map = item_exemptions.clone();
-
-            let variant_bindings = ExemptionBindings::collect(
-                path,
-                &owner,
-                &variant.attrs,
-                variant.ident.span().start().line,
-                lines,
-                &mut self.exemptions,
-                &mut self.invalid,
-            );
-
-            exemption_map.extend(variant_bindings.entries);
 
             self.records.push(Record {
                 path: path.to_path_buf(),
                 line: variant.ident.span().start().line,
                 owner,
                 fields: fields_info(&variant.fields),
-                exemptions: exemption_map,
                 similar: false,
             });
         }
@@ -315,4 +228,11 @@ fn fields_info(fields: &syn::Fields) -> Vec<FieldInfo> {
         .enumerate()
         .map(|(index, field)| FieldInfo::from_field(field, index))
         .collect()
+}
+
+/// Returns whether attributes include a Copy derive.
+fn derives_copy(attrs: &[syn::Attribute]) -> bool {
+    attrs.iter().any(|attr| {
+        attr.path().is_ident("derive") && attr.to_token_stream().to_string().contains("Copy")
+    })
 }

@@ -12,7 +12,6 @@ use meta::parser;
 use super::FieldPart;
 use crate::model::{DefaultValue, Field, FieldKind, UiAttr, UiFormat, UiKind, UiRange};
 
-// xtask: exempt struct-fields, container-bag, mixed-fields (config-record): resolved parser leaf metadata feeds every derive generator
 /// Resolved leaf facts shared by every code generator for the field.
 pub(super) struct Leaf {
     /// Rust field name; the source of `key`, `long` and `env`.

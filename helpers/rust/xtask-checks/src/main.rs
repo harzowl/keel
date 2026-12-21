@@ -27,7 +27,6 @@ enum Command {
     },
 }
 
-// xtask: exempt struct-fields, container-bag (command-args): CLI override struct mirrors every shared config field
 /// Command-line overrides for one check run.
 #[derive(Debug, Args)]
 struct CheckArgs {
@@ -107,10 +106,6 @@ struct CheckArgs {
     #[arg(long)]
     similar_struct_min_percent: Option<usize>,
 
-    /// Maximum inline struct exemptions shared across the struct checks.
-    #[arg(long)]
-    max_struct_exemptions: Option<usize>,
-
     /// Occurrences that trigger a repeated-value finding at the default threshold.
     #[arg(long)]
     repeated_value_min_occurrences: Option<usize>,
@@ -175,10 +170,6 @@ impl CheckArgs {
         apply_number(
             &mut config.similar_struct_min_percent,
             self.similar_struct_min_percent,
-        );
-        apply_number(
-            &mut config.max_struct_exemptions,
-            self.max_struct_exemptions,
         );
 
         if self.no_api {

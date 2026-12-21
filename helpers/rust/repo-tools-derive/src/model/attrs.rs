@@ -5,7 +5,6 @@ use syn::{Attribute, Expr, ExprLit, Ident, Lit, LitStr, Meta, Token};
 
 use super::{DefaultValue, Schema, UiAttr, UiFormat, UiKind};
 
-// xtask: exempt struct-fields, container-bag, mixed-fields (config-record): parsed field attribute record keeps all config options together
 /// Field attributes as parsed, before they become a `FieldKind`.
 #[derive(Default)]
 pub(crate) struct FieldConfig {
