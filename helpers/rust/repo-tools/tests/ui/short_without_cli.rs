@@ -1,6 +1,6 @@
-use repo_tools::config::AgentConfig;
+use repo_tools::config::SettingsSchema;
 
-#[derive(AgentConfig)]
+#[derive(SettingsSchema)]
 struct Settings {
     /// Value with a short option but no CLI role.
     #[config(short, required)]

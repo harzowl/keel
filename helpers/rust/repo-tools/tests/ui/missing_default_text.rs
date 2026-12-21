@@ -1,6 +1,6 @@
-use repo_tools::config::AgentConfig;
+use repo_tools::config::SettingsSchema;
 
-#[derive(AgentConfig)]
+#[derive(SettingsSchema)]
 struct Settings {
     /// Value with an undocumented default.
     #[config(default = usize::MAX)]

@@ -2,7 +2,7 @@
 
 use std::path::PathBuf;
 
-use repo_tools::config::AgentConfig;
+use repo_tools::config::SettingsSchema;
 use repo_tools::config::clap::ColorChoice;
 use serial_test::serial;
 
@@ -26,7 +26,7 @@ input_dir = "/input"
 nope = 1
 "#;
 
-#[derive(Debug, PartialEq, AgentConfig)]
+#[derive(Debug, PartialEq, SettingsSchema)]
 #[config(
     prefix = "EXAMPLE",
     file = "example.toml",
@@ -47,7 +47,7 @@ struct Settings {
     runtime: Runtime,
 }
 
-#[derive(Debug, PartialEq, AgentConfig)]
+#[derive(Debug, PartialEq, SettingsSchema)]
 struct Paths {
     /// Directory containing the application input data.
     ///
@@ -67,7 +67,7 @@ struct Paths {
     data_dir: PathBuf,
 }
 
-#[derive(Debug, PartialEq, AgentConfig)]
+#[derive(Debug, PartialEq, SettingsSchema)]
 struct Diagnostics {
     /// Which subsystems the trace report records.
     ///
@@ -83,7 +83,7 @@ struct Diagnostics {
     trace_out: Option<PathBuf>,
 }
 
-#[derive(Debug, PartialEq, AgentConfig)]
+#[derive(Debug, PartialEq, SettingsSchema)]
 struct Runtime {
     /// Maximum number of queued scene builds.
     ///
@@ -105,7 +105,7 @@ struct Runtime {
     env_only_budget: usize,
 }
 
-#[derive(Debug, Default, Clone, Copy, PartialEq, repo_tools::config::AgentValueEnum)]
+#[derive(Debug, Default, Clone, Copy, PartialEq, repo_tools::config::SettingsValueEnum)]
 enum TraceTargets {
     /// Tracing is disabled.
     #[default]

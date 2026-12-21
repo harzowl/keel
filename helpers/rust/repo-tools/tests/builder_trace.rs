@@ -1,9 +1,9 @@
 //! Config-builder trace integration and deferred audit flush tests.
 
-use repo_tools::config::AgentConfig;
+use repo_tools::config::SettingsSchema;
 use repo_tools::trace::{TraceOptions, current_utc_date};
 
-#[derive(Debug, Clone, PartialEq, AgentConfig)]
+#[derive(Debug, Clone, PartialEq, SettingsSchema)]
 #[config(
     prefix = "BUILDERAPP",
     file = "builder.toml",
@@ -16,7 +16,7 @@ struct Settings {
     paths: Paths,
 }
 
-#[derive(Debug, Clone, PartialEq, AgentConfig)]
+#[derive(Debug, Clone, PartialEq, SettingsSchema)]
 struct Paths {
     /// Directory holding input data.
     #[config(cli, env, default = "/default".to_string(), default_text = "/default")]

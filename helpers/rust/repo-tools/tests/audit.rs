@@ -3,12 +3,14 @@
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
-use repo_tools::config::{AgentConfig, AssignmentSource, ConfigAudit, Loaded, SettingAssignment};
+use repo_tools::config::{
+    AssignmentSource, ConfigAudit, Loaded, SettingAssignment, SettingsSchema,
+};
 use tracing_subscriber::fmt::MakeWriter;
 
 const FILE: &str = "audit.toml";
 
-#[derive(Debug, Clone, PartialEq, AgentConfig)]
+#[derive(Debug, Clone, PartialEq, SettingsSchema)]
 #[config(
     prefix = "AUDITAPP",
     file = "audit.toml",
@@ -25,7 +27,7 @@ struct Settings {
     diagnostics: Diagnostics,
 }
 
-#[derive(Debug, Clone, PartialEq, AgentConfig)]
+#[derive(Debug, Clone, PartialEq, SettingsSchema)]
 struct Paths {
     /// Directory holding input data.
     #[config(cli, env, default = "/default".to_string(), default_text = "/default")]
@@ -36,7 +38,7 @@ struct Paths {
     token: String,
 }
 
-#[derive(Debug, Clone, PartialEq, AgentConfig)]
+#[derive(Debug, Clone, PartialEq, SettingsSchema)]
 struct Diagnostics {
     /// Trace verbosity level.
     #[config(default = 1)]

@@ -1,6 +1,6 @@
-use repo_tools::config::AgentValueEnum;
+use repo_tools::config::SettingsValueEnum;
 
-#[derive(AgentValueEnum)]
+#[derive(SettingsValueEnum)]
 enum TraceTargets {
     /// Off.
     Off,

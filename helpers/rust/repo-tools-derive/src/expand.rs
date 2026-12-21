@@ -47,7 +47,7 @@ impl Schema {
     /// command and loaders.
     pub(crate) fn expand(self) -> syn::Result<TokenStream> {
         let name = &self.name;
-        let file_name = format_ident!("__AgentConfig{}File", name);
+        let file_name = format_ident!("__SettingsSchema{}File", name);
         let parts = self
             .fields
             .iter()
@@ -381,7 +381,7 @@ pub(super) fn field_in_ui_tokens(in_ui: Option<&UiAttr>, span: proc_macro2::Span
     }
 }
 
-/// Names the hidden `__AgentConfig...File` struct that mirrors one settings struct.
+/// Names the hidden `__SettingsSchema...File` struct that mirrors one settings struct.
 fn file_name(section: &Ident) -> Ident {
-    format_ident!("__AgentConfig{}File", section)
+    format_ident!("__SettingsSchema{}File", section)
 }

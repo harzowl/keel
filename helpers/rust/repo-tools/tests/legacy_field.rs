@@ -1,8 +1,8 @@
 //! Legacy field metadata tests.
 
-use repo_tools::config::AgentConfig;
+use repo_tools::config::SettingsSchema;
 
-#[derive(Debug, AgentConfig)]
+#[derive(Debug, SettingsSchema)]
 #[config(
     prefix = "EXAMPLE",
     file = "legacy-value-test.toml",
@@ -14,7 +14,7 @@ struct Settings {
     runtime: Runtime,
 }
 
-#[derive(Debug, AgentConfig)]
+#[derive(Debug, SettingsSchema)]
 struct Runtime {
     /// A renamed setting with the original external name recorded.
     #[config(default = 3, legacy_field = "legacySettingName")]

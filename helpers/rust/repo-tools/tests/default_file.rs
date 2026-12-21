@@ -1,11 +1,11 @@
 //! Default config file creation, opt-out and preservation tests.
 
-use repo_tools::config::{AgentConfig, default_config_path};
+use repo_tools::config::{SettingsSchema, default_config_path};
 
 const APP: &str = "repo-tools-default-app";
 const FILE: &str = "default.toml";
 
-#[derive(Debug, Clone, PartialEq, AgentConfig)]
+#[derive(Debug, Clone, PartialEq, SettingsSchema)]
 #[config(
     prefix = "DEFAULTAPP",
     file = "default.toml",
@@ -22,7 +22,7 @@ struct Settings {
     diagnostics: Diagnostics,
 }
 
-#[derive(Debug, Clone, PartialEq, AgentConfig)]
+#[derive(Debug, Clone, PartialEq, SettingsSchema)]
 struct Paths {
     /// Directory holding input data.
     #[config(cli, env, default = "/default".to_string(), default_text = "/default")]
@@ -33,7 +33,7 @@ struct Paths {
     token: String,
 }
 
-#[derive(Debug, Clone, PartialEq, AgentConfig)]
+#[derive(Debug, Clone, PartialEq, SettingsSchema)]
 struct Diagnostics {
     /// Trace verbosity level.
     #[config(default = 1)]
