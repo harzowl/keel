@@ -32,6 +32,8 @@ scalability_exempt_prefixes = ["crates/example-test-support", "xtask"]
 
 The command-line runner uses `clap`: pass `--config PATH` to load a file and explicit flags to override individual values for one run.
 
+Consumers use the shared `repo_kit_checks::xtask::run` entry point with a small project type implementing `repo_kit_checks::xtask::Project`: `configure` adjusts the loaded configuration (for runtime-generated spellings), `check` adds repository-specific Rust checks, and `command` handles extra commands such as generated documentation. Repositories with no custom checks implement an empty `Project` and keep only the tiny `main` adapter, not a copy of the shared runner, CLI parsing or reporting logic.
+
 ### Configuration builder
 
 `Settings::builder()` configures argument loading, default-file generation, dynamic assignments and optional shared trace support:

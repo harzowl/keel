@@ -12,6 +12,7 @@ mod scalability;
 mod shadows;
 mod spacing;
 mod tokens;
+pub mod xtask;
 
 #[cfg(test)]
 mod tests;
