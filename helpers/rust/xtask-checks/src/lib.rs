@@ -13,6 +13,7 @@ mod repeated;
 mod scalability;
 mod shadows;
 mod spacing;
+mod structs;
 mod tokens;
 pub mod xtask;
 

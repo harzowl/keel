@@ -83,6 +83,7 @@ pub(super) struct FirstParam {
     pub(super) mutable: bool,
 }
 
+// xtask: exempt mixed-fields, similar-structs (private-state): collected function signatures keep module scope beside source location
 /// One crate-visible free function declaration.
 #[derive(Clone)]
 pub(super) struct FunctionDecl {
@@ -108,6 +109,7 @@ pub(super) struct FunctionDecl {
     pub(super) return_type: Option<syn::Type>,
 }
 
+// xtask: exempt mixed-fields (private-state): associated function signature record keeps module scope beside source location
 /// One crate-visible associated function without a receiver.
 #[derive(Clone)]
 pub(super) struct AssociatedDecl {

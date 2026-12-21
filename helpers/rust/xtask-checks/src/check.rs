@@ -22,6 +22,7 @@ use crate::repeated;
 use crate::scalability;
 use crate::shadows;
 use crate::spacing;
+use crate::structs;
 use crate::tokens::{
     contains_clippy_suppression, contains_unsafe, flatten, is_crate_root, is_test_support,
     max_brace_depth,
@@ -64,6 +65,12 @@ impl Config {
             check.fail(&failure.path, failure.line, failure.message);
         }
 
+        let structs = std::mem::take(&mut check.structs);
+
+        for failure in structs.finish() {
+            check.fail(&failure.path, failure.line, failure.message);
+        }
+
         check.failures
     }
 }
@@ -93,6 +100,9 @@ struct Check<'a> {
 
     /// Public constructor builders and explicit-default checks.
     builders: builders::Scanner,
+
+    /// Struct field budgets, composition, similarity and inline exemptions.
+    structs: structs::Scanner,
 
     /// Files that are external modules compiled only under `#[cfg(test)]`.
     test_files: HashSet<PathBuf>,
@@ -126,6 +136,7 @@ impl<'a> Check<'a> {
             repeated: repeated::Scanner::new(config),
             ownership: ownership::Scanner::new(),
             builders: builders::Scanner::new(config),
+            structs: structs::Scanner::new(config),
             test_files,
         }
     }
@@ -188,7 +199,7 @@ impl<'a> Check<'a> {
         self.block_spacing(path, &parsed);
         self.items(path, &parsed.items);
         self.duplicates(path, &text);
-        self.parsed_rules(path, &parsed);
+        self.parsed_rules(path, &text, &parsed);
 
         let mut spacing = spacing::StatementSpacing::new();
         spacing.scan_lines(&text);
@@ -199,7 +210,7 @@ impl<'a> Check<'a> {
     }
 
     /// Runs API, scalability, constant and shadow rules on one parsed file.
-    fn parsed_rules(&mut self, path: &Path, parsed: &syn::File) {
+    fn parsed_rules(&mut self, path: &Path, text: &str, parsed: &syn::File) {
         let test_support = self.test_support(path);
 
         if self.config.check_api {
@@ -245,6 +256,10 @@ impl<'a> Check<'a> {
 
         if self.config.check_builders && !test_support {
             self.builders.file(path, parsed);
+        }
+
+        if (self.config.check_struct_size || self.config.check_similar_structs) && !test_support {
+            self.structs.file(path, text, parsed);
         }
     }
 

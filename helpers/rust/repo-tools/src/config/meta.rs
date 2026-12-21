@@ -122,6 +122,7 @@ pub enum UiOverride {
     },
 }
 
+// xtask: exempt struct-fields, container-bag (config-record): flattened settings leaf metadata is one schema record for generators
 /// One leaf in the flattened settings tree.
 #[derive(Debug, Clone, Copy)]
 pub struct FieldMeta {

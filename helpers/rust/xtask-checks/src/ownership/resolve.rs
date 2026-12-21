@@ -21,6 +21,7 @@ pub(super) enum SuccessKind<'a> {
         decl: &'a TypeDecl,
     },
 
+    // xtask: exempt mixed-fields (private-state): collection result keeps rendered type text beside the local element declaration
     /// The success type is a standard collection of a local type.
     Collection {
         /// Rendered collection type used in diagnostics.

@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 
 use serde::Deserialize;
 
+// xtask: exempt struct-fields (config-record): shared check configuration is one flat TOML schema by API contract
 /// Settings controlling a repository check run.
 ///
 /// Every field defaults to strict checking, including function ownership and
@@ -65,6 +66,27 @@ pub struct Config {
     /// Repository-relative path prefixes exempt from builder checks.
     pub builder_exempt_prefixes: Vec<PathBuf>,
 
+    /// Whether struct field budgets, container bags and mixed composition checks run.
+    pub check_struct_size: bool,
+
+    /// Maximum fields allowed on one struct or enum variant payload.
+    pub max_struct_fields: usize,
+
+    /// Maximum fields sharing one outer container family; zero disables the check.
+    pub max_container_bag_fields: usize,
+
+    /// Whether near-duplicate struct signatures are reported.
+    pub check_similar_structs: bool,
+
+    /// Minimum shared fields required for two structs to overlap.
+    pub similar_struct_min_shared: usize,
+
+    /// Minimum percentage overlap required for two structs to report.
+    pub similar_struct_min_percent: usize,
+
+    /// Maximum inline struct exemptions shared across the struct checks.
+    pub max_struct_exemptions: usize,
+
     /// Occurrences that trigger a repeated-value finding at the default file threshold.
     pub repeated_value_min_occurrences: usize,
 
@@ -118,6 +140,13 @@ impl Default for Config {
             ownership_exempt_prefixes: Vec::new(),
             check_builders: true,
             builder_exempt_prefixes: Vec::new(),
+            check_struct_size: true,
+            max_struct_fields: 12,
+            max_container_bag_fields: 8,
+            check_similar_structs: true,
+            similar_struct_min_shared: 4,
+            similar_struct_min_percent: 75,
+            max_struct_exemptions: 2,
             repeated_value_min_occurrences: 4,
             repeated_value_min_files: 2,
             repeated_value_cross_file_occurrences: 3,

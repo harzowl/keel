@@ -27,6 +27,7 @@ enum Command {
     },
 }
 
+// xtask: exempt struct-fields, container-bag (command-args): CLI override struct mirrors every shared config field
 /// Command-line overrides for one check run.
 #[derive(Debug, Args)]
 struct CheckArgs {
@@ -82,6 +83,34 @@ struct CheckArgs {
     #[arg(long = "builder-exempt")]
     builder_exempt: Vec<PathBuf>,
 
+    /// Disable struct field budget, container bag and mixed composition checks.
+    #[arg(long)]
+    no_struct_size: bool,
+
+    /// Disable near-duplicate struct signature checks.
+    #[arg(long)]
+    no_similar_structs: bool,
+
+    /// Maximum fields allowed on one struct or enum variant payload.
+    #[arg(long)]
+    max_struct_fields: Option<usize>,
+
+    /// Maximum fields sharing one outer container family; zero disables.
+    #[arg(long)]
+    max_container_bag_fields: Option<usize>,
+
+    /// Minimum shared fields required for two structs to overlap.
+    #[arg(long)]
+    similar_struct_min_shared: Option<usize>,
+
+    /// Minimum percentage overlap required for two structs to report.
+    #[arg(long)]
+    similar_struct_min_percent: Option<usize>,
+
+    /// Maximum inline struct exemptions shared across the struct checks.
+    #[arg(long)]
+    max_struct_exemptions: Option<usize>,
+
     /// Occurrences that trigger a repeated-value finding at the default threshold.
     #[arg(long)]
     repeated_value_min_occurrences: Option<usize>,
@@ -134,6 +163,23 @@ impl CheckArgs {
             &mut config.repeated_value_cross_file_files,
             self.repeated_value_cross_file_files,
         );
+        apply_number(&mut config.max_struct_fields, self.max_struct_fields);
+        apply_number(
+            &mut config.max_container_bag_fields,
+            self.max_container_bag_fields,
+        );
+        apply_number(
+            &mut config.similar_struct_min_shared,
+            self.similar_struct_min_shared,
+        );
+        apply_number(
+            &mut config.similar_struct_min_percent,
+            self.similar_struct_min_percent,
+        );
+        apply_number(
+            &mut config.max_struct_exemptions,
+            self.max_struct_exemptions,
+        );
 
         if self.no_api {
             config.check_api = false;
@@ -157,6 +203,14 @@ impl CheckArgs {
 
         if self.no_builders {
             config.check_builders = false;
+        }
+
+        if self.no_struct_size {
+            config.check_struct_size = false;
+        }
+
+        if self.no_similar_structs {
+            config.check_similar_structs = false;
         }
 
         config

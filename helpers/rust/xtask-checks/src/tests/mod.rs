@@ -7,6 +7,7 @@ mod builders_conditional;
 mod ownership;
 mod ownership_resolution;
 mod ownership_support;
+mod structs;
 
 fn spacing_failures(text: &str) -> Vec<spacing::SpacingFailure> {
     let mut spacing = spacing::StatementSpacing::new();
@@ -41,6 +42,13 @@ fn doc_comment_spacing_flags_a_field_attribute() {
     let text = "struct Sample {\n    first: u32,\n    #[serde(default)]\n    second: u32,\n}\n";
 
     assert_eq!(spacing_failures(text).len(), 1);
+}
+
+#[test]
+fn exemption_comment_may_precede_doc_comment_or_attribute() {
+    let text = "// xtask: exempt struct-fields (config-record): reason long enough for the boundary\n/// Docs.\n#[derive(Debug)]\npub struct Sample;\n";
+
+    assert_eq!(spacing_failures(text).len(), 0);
 }
 
 #[test]
