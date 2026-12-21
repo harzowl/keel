@@ -64,15 +64,23 @@ impl Schema {
         let meta = field_meta(&parts);
         let accessors = self.accessors();
         let default = self.default_impl();
-        let sections = parts.iter().filter_map(|part| part.section_meta.as_ref());
+        let sections = parts
+            .iter()
+            .filter_map(|part| part.section_meta.as_ref())
+            .collect::<Vec<_>>();
         let default_document = default_document(name, &parts);
+        let child_sections = if self.prefix.is_none() {
+            quote! {
+                #[doc(hidden)]
+                pub(crate) const CHILD_SECTIONS: &'static [::repo_tools::config::SectionMeta] = &[
+                    #(#sections),*
+                ];
+            }
+        } else {
+            TokenStream::new()
+        };
         let root = if self.prefix.is_some() {
-            Some(root::expand_root(
-                name,
-                &self,
-                &file_name,
-                &sections.collect::<Vec<_>>(),
-            )?)
+            Some(root::expand_root(name, &self, &file_name, &sections)?)
         } else {
             None
         };
@@ -91,6 +99,7 @@ impl Schema {
                 #resolve
                 #collect
                 #collect_fields
+                #child_sections
             }
 
             #accessors
@@ -174,6 +183,7 @@ fn section_meta_tokens(
         key: #key,
         docs: #docs,
         fields: #section::FIELDS,
+        children: #section::CHILD_SECTIONS,
         in_ui: #in_ui,
         ui: #ui,
         range: #range,

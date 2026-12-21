@@ -50,6 +50,7 @@ fn paths_section_fixture() -> [SectionMeta; 1] {
                 placement: None,
             },
         }],
+        children: &[],
         in_ui: None,
         ui: None,
         range: None,

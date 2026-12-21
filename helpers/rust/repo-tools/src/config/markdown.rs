@@ -2,6 +2,7 @@
 
 use std::fmt::Write as _;
 
+use super::meta::join_section_path;
 use super::{FieldMeta, SectionMeta};
 
 /// Renders the end-user reference from the schema.
@@ -22,7 +23,7 @@ pub fn render_markdown(
     render_markdown_header(&mut out, title, prefix, file, app);
 
     for section in sections {
-        render_section(&mut out, section, prefix);
+        render_section(&mut out, section, prefix, "");
     }
 
     out
@@ -56,10 +57,11 @@ fn render_markdown_header(out: &mut String, title: &str, prefix: &str, file: &st
     );
 }
 
-/// Renders one settings section heading and its fields.
-fn render_section(out: &mut String, section: &SectionMeta, prefix: &str) {
+/// Renders one settings section heading, its fields and nested sections.
+fn render_section(out: &mut String, section: &SectionMeta, prefix: &str, parent_path: &str) {
+    let path = join_section_path(parent_path, section.key);
     let _ = writeln!(out);
-    let _ = writeln!(out, "## {}", title_case(section.key));
+    let _ = writeln!(out, "## {}", title_case(&path));
     let _ = writeln!(out);
     let _ = writeln!(out, "{}", section.docs.trim());
 
@@ -69,7 +71,11 @@ fn render_section(out: &mut String, section: &SectionMeta, prefix: &str) {
     }
 
     for field in section.fields {
-        render_field(out, section.key, field, prefix);
+        render_field(out, &path, field, prefix);
+    }
+
+    for child in section.children {
+        render_section(out, child, prefix, &path);
     }
 }
 
@@ -181,7 +187,7 @@ fn heading(field: &FieldMeta, path: &str) -> String {
 pub fn title_case(key: &str) -> String {
     let mut out = String::new();
 
-    for (index, word) in key.split(['_', '-']).enumerate() {
+    for (index, word) in key.split(['_', '-', '.']).enumerate() {
         if index > 0 {
             out.push(' ');
         }

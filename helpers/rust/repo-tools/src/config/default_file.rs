@@ -9,6 +9,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use serde::Serialize;
 use toml::{Table, Value};
 
+use super::meta::join_section_path;
 use super::{ConfigError, SectionMeta};
 
 /// Result of ensuring the default config file exists.
@@ -74,24 +75,33 @@ pub fn render_default_config(sections: &[SectionMeta], defaults: &Value) -> Stri
     let root = defaults.as_table();
 
     for section in sections {
-        if let Some(table) = root
-            .and_then(|table| table.get(section.key))
-            .and_then(Value::as_table)
-        {
-            render_section(&mut out, section, table);
+        if let Some(table) = root.and_then(|table| nested_table(table, section.key)) {
+            render_section(&mut out, section, table, "");
         }
     }
 
     out
 }
 
-/// Appends one schema section and its documented fields.
-fn render_section(out: &mut String, section: &SectionMeta, table: &Table) {
+/// Resolves one dotted section key into its TOML table.
+fn nested_table<'a>(root: &'a Table, path: &str) -> Option<&'a Table> {
+    let mut table = root;
+
+    for part in path.split('.') {
+        table = table.get(part)?.as_table()?;
+    }
+
+    Some(table)
+}
+
+/// Appends one schema section, its documented fields and nested sections.
+fn render_section(out: &mut String, section: &SectionMeta, table: &Table, parent_path: &str) {
+    let path = join_section_path(parent_path, section.key);
     let _ = writeln!(out);
     write_comment_block(out, section.docs);
 
     if !table.is_empty() {
-        let _ = writeln!(out, "[{}]", section.key);
+        let _ = writeln!(out, "[{path}]");
     }
 
     for field in section.fields {
@@ -106,6 +116,14 @@ fn render_section(out: &mut String, section: &SectionMeta, table: &Table) {
         write_comment_block(out, field.documentation.docs);
 
         let _ = writeln!(out, "{} = {}", field.binding.key, format_value(value));
+    }
+
+    for child in section.children {
+        let Some(child_table) = table.get(child.key).and_then(Value::as_table) else {
+            continue;
+        };
+
+        render_section(out, child, child_table, &path);
     }
 }
 
