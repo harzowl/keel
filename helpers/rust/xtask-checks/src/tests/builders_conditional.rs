@@ -83,6 +83,21 @@ fn inline_builder_branches_with_extra_setter_is_reported() {
 }
 
 #[test]
+fn required_option_setter_and_maybe_setter_pass() {
+    let failures = scan_error(
+        "fn required(offset: Option<usize>) -> u32 {
+            Type::builder().offset(offset).build()
+        }
+
+        fn optional(offset: Option<usize>) -> u32 {
+            Type::builder().maybe_offset(offset).build()
+        }",
+    );
+
+    assert!(failures.is_empty(), "{failures:?}");
+}
+
+#[test]
 fn cfg_test_modules_are_ignored() {
     let failures = scan_error(
         "#[cfg(test)]
