@@ -25,10 +25,10 @@ fn scan_with(inputs: &[(&str, &str)], config: &Config) -> Vec<String> {
         .collect()
 }
 
-/// Scans synthetic files and renders non-fatal warnings.
-fn scan_warnings_with(inputs: &[(&str, &str)], config: &Config) -> Vec<String> {
+/// Scans synthetic files and renders non-fatal suggestions.
+fn scan_suggestions_with(inputs: &[(&str, &str)], config: &Config) -> Vec<String> {
     scan_findings(inputs, config)
-        .warnings
+        .suggestions
         .into_iter()
         .map(render)
         .collect()
@@ -146,7 +146,7 @@ fn struct_check_config_defaults_and_toggles_apply() {
 }
 
 #[test]
-fn similar_structs_emit_warning_suggestions() {
+fn similar_structs_emit_suggestion_tier() {
     let files = [
         (
             "src/zeta.rs",
@@ -157,11 +157,14 @@ fn similar_structs_emit_warning_suggestions() {
             "/// docs\nstruct Beta { delta: String, gamma: u32, beta: u16, alpha: u8 }",
         ),
     ];
-    let warnings = scan_warnings_with(&files, &Config::default());
+    let suggestions = scan_suggestions_with(&files, &Config::default());
 
-    assert_eq!(warnings.len(), 1, "{warnings:?}");
-    assert!(has(&warnings, "Beta shares 4/4 fields (100%) with Alpha"));
-    assert!(has(&warnings, "consider extracting a shared record"));
+    assert_eq!(suggestions.len(), 1, "{suggestions:?}");
+    assert!(has(
+        &suggestions,
+        "Beta shares 4/4 fields (100%) with Alpha"
+    ));
+    assert!(has(&suggestions, "consider extracting a shared record"));
     assert!(scan(&files).is_empty());
 }
 
@@ -175,5 +178,5 @@ fn similar_struct_below_thresholds_stays_quiet() {
         ("src/b.rs", "pub struct Beta { pub one: u8, pub two: u8 }"),
     ];
 
-    assert!(scan_warnings_with(&files, &Config::default()).is_empty());
+    assert!(scan_suggestions_with(&files, &Config::default()).is_empty());
 }

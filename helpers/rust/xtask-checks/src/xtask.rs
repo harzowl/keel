@@ -67,6 +67,10 @@ fn check<P: Project>(project: &P) -> ExitCode {
         eprintln!("{warning}");
     }
 
+    for suggestion in &report.suggestions {
+        eprintln!("{suggestion}");
+    }
+
     if failures.is_empty() {
         println!("xtask check: ok");
 
