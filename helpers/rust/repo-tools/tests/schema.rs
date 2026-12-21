@@ -103,6 +103,10 @@ struct Runtime {
     /// environment alias and `--set`.
     #[config(env, default = 2)]
     env_only_budget: usize,
+
+    /// Whether to mute output for headless runs.
+    #[config(cli, default = false)]
+    mute_audio: bool,
 }
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, repo_tools::config::SettingsValueEnum)]
@@ -497,4 +501,18 @@ fn generated_command_handles_version_flag() {
         "{}",
         error.render()
     );
+}
+
+#[test]
+#[serial]
+fn boolean_cli_flag_is_a_bare_switch() {
+    let (_dir, path) = config(PATHS);
+    let defaults = load(&["example", "--config", &path]).expect("load defaults");
+
+    assert!(!defaults.runtime.mute_audio);
+
+    let muted = load(&["example", "--config", &path, "--mute-audio"]).expect("load muted settings");
+
+    assert!(muted.runtime.mute_audio);
+    assert!(Settings::markdown().contains("### `--mute-audio`"));
 }
