@@ -10,6 +10,7 @@ use proc_macro2::TokenStream;
 use quote::ToTokens;
 use syn::spanned::Spanned;
 
+mod layout;
 mod modules;
 
 use crate::api;
@@ -116,6 +117,16 @@ impl Config {
 
         for suggestion in struct_findings.suggestions {
             check.suggest(&suggestion.path, suggestion.line, suggestion.message);
+        }
+
+        let layout_findings = layout::Findings::scan(self);
+
+        for failure in layout_findings.failures {
+            check.fail(&failure.path, 1, failure.message);
+        }
+
+        for warning in layout_findings.warnings {
+            check.warn(&warning.path, 1, warning.message);
         }
 
         CheckReport {

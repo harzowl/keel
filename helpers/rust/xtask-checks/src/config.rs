@@ -74,6 +74,21 @@ pub struct Config {
     /// Maximum fields sharing one outer container family; zero disables the check.
     pub max_container_bag_fields: usize,
 
+    /// Whether directory layout warnings and numbered-sibling checks run.
+    pub check_directory_layout: bool,
+
+    /// Maximum direct source files recommended per directory; zero disables the warning.
+    pub directory_layout_budget: usize,
+
+    /// Source file extensions counted by the directory layout check.
+    pub directory_layout_extensions: Vec<String>,
+
+    /// Repository-relative directory prefixes exempt from directory layout checks.
+    pub directory_layout_exempt_prefixes: Vec<PathBuf>,
+
+    /// Roots scanned by the directory layout check; empty uses `roots`.
+    pub directory_layout_roots: Vec<PathBuf>,
+
     /// Occurrences that trigger a repeated-value finding at the default file threshold.
     pub repeated_value_min_occurrences: usize,
 
@@ -108,6 +123,16 @@ impl Config {
     }
 }
 
+/// Returns the default source extensions counted by the directory layout check.
+fn default_directory_extensions() -> Vec<String> {
+    [
+        ".rs", ".py", ".sh", ".ts", ".tsx", ".js", ".jsx", ".c", ".cc", ".cpp", ".h", ".hpp",
+    ]
+    .into_iter()
+    .map(str::to_owned)
+    .collect()
+}
+
 impl Default for Config {
     fn default() -> Self {
         Self {
@@ -130,6 +155,11 @@ impl Default for Config {
             check_struct_size: true,
             max_struct_fields: 12,
             max_container_bag_fields: 8,
+            check_directory_layout: true,
+            directory_layout_budget: 12,
+            directory_layout_extensions: default_directory_extensions(),
+            directory_layout_exempt_prefixes: Vec::new(),
+            directory_layout_roots: Vec::new(),
             repeated_value_min_occurrences: 4,
             repeated_value_min_files: 2,
             repeated_value_cross_file_occurrences: 3,
