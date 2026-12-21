@@ -50,18 +50,18 @@ fn visit_items(
         imports: module_imports(items),
     };
 
-    for item in items {
-        if has_test_attribute(item_attributes(item)) {
+    for syntax_item in items {
+        if has_test_attribute(item_attributes(syntax_item)) {
             continue;
         }
 
-        visit_item(scanner, path, &scope, item);
+        visit_item(scanner, path, &scope, syntax_item);
     }
 }
 
 /// Collects one non-test item using the active module scope.
-fn visit_item(scanner: &mut Scanner, path: &Path, scope: &TypeScope, item: &syn::Item) {
-    match item {
+fn visit_item(scanner: &mut Scanner, path: &Path, scope: &TypeScope, syntax_item: &syn::Item) {
+    match syntax_item {
         syn::Item::Struct(decl) => {
             record_type(
                 scanner,
@@ -153,8 +153,8 @@ fn record_impl(scanner: &mut Scanner, path: &Path, scope: &TypeScope, decl: &syn
 
     let impl_generics = generic_type_names(&decl.generics);
 
-    for item in &decl.items {
-        let syn::ImplItem::Fn(method) = item else {
+    for impl_item in &decl.items {
+        let syn::ImplItem::Fn(method) = impl_item else {
             continue;
         };
         record_associated(scanner, path, scope, decl, method, &impl_generics);
@@ -256,8 +256,8 @@ fn return_type(signature: &syn::Signature) -> Option<syn::Type> {
 fn module_imports(items: &[syn::Item]) -> Vec<ImportBinding> {
     let mut imports = Vec::new();
 
-    for item in items {
-        let syn::Item::Use(use_item) = item else {
+    for syntax_item in items {
+        let syn::Item::Use(use_item) = syntax_item else {
             continue;
         };
 
@@ -292,8 +292,8 @@ fn collect_use_tree(
             glob: true,
         }),
         syn::UseTree::Group(group) => {
-            for item in &group.items {
-                collect_use_tree(item, prefix, imports);
+            for tree_item in &group.items {
+                collect_use_tree(tree_item, prefix, imports);
             }
         }
     }
@@ -373,7 +373,7 @@ fn module_from_parts(parts: &[String]) -> Vec<String> {
     let mut module: Vec<String> = parts[..parts.len() - 1].to_vec();
     let stem = Path::new(&parts[parts.len() - 1])
         .file_stem()
-        .and_then(|value| value.to_str())
+        .and_then(|file_stem| file_stem.to_str())
         .unwrap_or("");
 
     if !matches!(stem, "lib" | "main" | "mod") {
@@ -416,7 +416,7 @@ fn package_name(directory: &Path) -> Option<String> {
             continue;
         }
 
-        let Some((key, value)) = trimmed.split_once('=') else {
+        let Some((key, manifest_value)) = trimmed.split_once('=') else {
             continue;
         };
 
@@ -424,9 +424,9 @@ fn package_name(directory: &Path) -> Option<String> {
             continue;
         }
 
-        let value = value.trim().strip_prefix('"')?.strip_suffix('"')?;
+        let manifest_value = manifest_value.trim().strip_prefix('"')?.strip_suffix('"')?;
 
-        return Some(value.replace('-', "_"));
+        return Some(manifest_value.replace('-', "_"));
     }
 
     None

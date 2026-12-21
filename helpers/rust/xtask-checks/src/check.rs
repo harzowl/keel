@@ -17,6 +17,7 @@ use crate::builders;
 use crate::config::Config;
 use crate::consts;
 use crate::docs;
+use crate::names;
 use crate::ownership;
 use crate::repeated;
 use crate::scalability;
@@ -285,6 +286,15 @@ impl<'a> Check<'a> {
         {
             self.scanners.structs.file(path, text, parsed);
         }
+
+        if !test_support {
+            let mut names = names::Scanner::new();
+            names.scan(parsed);
+
+            for violation in names.finish() {
+                self.fail(path, violation.line, violation.message);
+            }
+        }
     }
 
     /// Requires blank lines around a statement-level `match` block.
@@ -310,8 +320,8 @@ impl<'a> Check<'a> {
 
     /// Checks the shape rules for the items in one module.
     fn items(&mut self, path: &Path, items: &[syn::Item]) {
-        for item in items {
-            match item {
+        for syntax_item in items {
+            match syntax_item {
                 syn::Item::Fn(function) => self.function(path, function),
                 syn::Item::Mod(module) => {
                     if let Some((_, items)) = &module.content {

@@ -24,7 +24,7 @@ struct FieldPart {
     /// Expression used to build a value in generated `Self { ... }`.
     ///
     /// The expression is evaluated during resolution before struct construction.
-    value: TokenStream,
+    value_expr: TokenStream,
 
     /// `--set` target or nested target recursion.
     target: TokenStream,
@@ -141,7 +141,7 @@ fn section_part(field: &Field, ident: Ident, section: &Ident) -> FieldPart {
                 audit,
             )?;
         },
-        value: quote!(#ident),
+        value_expr: quote!(#ident),
         target: quote! {
             #section::collect_set_targets(&format!("{path}{}", #section_path), out);
         },
@@ -199,7 +199,7 @@ fn add_args(parts: &[FieldPart]) -> TokenStream {
 /// Builds `resolve`, which merges the sources into `Self`.
 fn resolve(schema: &Schema, parts: &[FieldPart], file_name: &Ident) -> TokenStream {
     let body = parts.iter().map(|part| &part.resolve);
-    let values = parts.iter().map(|part| &part.value);
+    let field_values = parts.iter().map(|part| &part.value_expr);
     let checks = conflict_checks(schema);
 
     quote! {
@@ -213,7 +213,7 @@ fn resolve(schema: &Schema, parts: &[FieldPart], file_name: &Ident) -> TokenStre
         ) -> Result<Self, ::repo_tools::config::ConfigError> {
             #(#body)*
             #(#checks)*
-            Ok(Self { #(#values),* })
+            Ok(Self { #(#field_values),* })
         }
     }
 }

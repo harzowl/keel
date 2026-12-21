@@ -11,10 +11,10 @@ pub(super) fn doc_text(attrs: &[Attribute]) -> Option<String> {
             continue;
         }
 
-        let syn::Meta::NameValue(value) = &attr.meta else {
+        let syn::Meta::NameValue(name_value) = &attr.meta else {
             continue;
         };
-        let syn::Expr::Lit(expr) = &value.value else {
+        let syn::Expr::Lit(expr) = &name_value.value else {
             continue;
         };
         let syn::Lit::Str(text) = &expr.lit else {

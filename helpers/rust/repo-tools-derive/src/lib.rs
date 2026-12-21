@@ -5,17 +5,17 @@
 
 mod expand;
 mod model;
-mod value;
+mod value_enum;
 
 use proc_macro::TokenStream;
 
 /// Generates CLI arguments, environment mappings, TOML parsing and `--set`
 /// resolution from one settings struct.
 #[proc_macro_derive(AgentConfig, attributes(config))]
-pub fn derive(input: TokenStream) -> TokenStream {
-    let input = syn::parse_macro_input!(input as syn::DeriveInput);
+pub fn derive(derive_input: TokenStream) -> TokenStream {
+    let derive_input = syn::parse_macro_input!(derive_input as syn::DeriveInput);
 
-    match model::Schema::parse(input).and_then(|schema| schema.expand()) {
+    match model::Schema::parse(derive_input).and_then(|schema| schema.expand()) {
         Ok(tokens) => tokens.into(),
         Err(error) => error.to_compile_error().into(),
     }
@@ -28,10 +28,10 @@ pub fn derive(input: TokenStream) -> TokenStream {
 /// value's help. `#[value(label = "...")]` adds the UI label to generated
 /// metadata; consumers read it instead of mapping the spelling again.
 #[proc_macro_derive(AgentValueEnum, attributes(value))]
-pub fn value(input: TokenStream) -> TokenStream {
-    let input = syn::parse_macro_input!(input as syn::DeriveInput);
+pub fn value_enum(derive_input: TokenStream) -> TokenStream {
+    let derive_input = syn::parse_macro_input!(derive_input as syn::DeriveInput);
 
-    match value::expand(input) {
+    match value_enum::expand(derive_input) {
         Ok(tokens) => tokens.into(),
         Err(error) => error.to_compile_error().into(),
     }

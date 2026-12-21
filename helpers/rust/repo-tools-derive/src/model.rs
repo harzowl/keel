@@ -136,18 +136,18 @@ pub(crate) enum DefaultValue {
     /// `#[config(default = ...)]`; the expression builds the fallback.
     Expr {
         /// Expression that produces the fallback value.
-        value: Box<Expr>,
+        default_expr: Box<Expr>,
     },
 }
 
 impl Schema {
     /// Parses and validates the derive input, rejecting non-structs and unnamed fields.
-    pub(crate) fn parse(input: DeriveInput) -> syn::Result<Self> {
-        let name = input.ident;
-        let Data::Struct(data) = input.data else {
+    pub(crate) fn parse(derive_input: DeriveInput) -> syn::Result<Self> {
+        let name = derive_input.ident;
+        let Data::Struct(struct_data) = derive_input.data else {
             return Err(syn::Error::new_spanned(name, "settings must be a struct"));
         };
-        let Fields::Named(fields) = data.fields else {
+        let Fields::Named(fields) = struct_data.fields else {
             return Err(syn::Error::new_spanned(
                 name,
                 "settings must have named fields",
@@ -162,7 +162,7 @@ impl Schema {
             fields: Vec::new(),
         };
 
-        for attr in &input.attrs {
+        for attr in &derive_input.attrs {
             if attr.path().is_ident("config") {
                 attr.parse_nested_meta(|meta| parse_root_attr(&meta, &mut schema))?;
             }
@@ -256,7 +256,7 @@ fn validate_ui(field: &SynField, config: &FieldConfig) -> syn::Result<Option<UiR
             .ui
             .in_ui
             .as_ref()
-            .is_some_and(|value| matches!(value, UiAttr::Hide))
+            .is_some_and(|ui_attr| matches!(ui_attr, UiAttr::Hide))
     {
         return Err(syn::Error::new_spanned(
             field,

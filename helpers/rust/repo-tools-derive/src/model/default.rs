@@ -21,7 +21,7 @@ impl DefaultValue {
                     None
                 }
             }
-            Self::Expr { value } => infer_expr_text(value, value_enum),
+            Self::Expr { default_expr } => infer_expr_text(default_expr, value_enum),
         }
     }
 }
@@ -36,8 +36,8 @@ fn infer_expr_text(expr: &Expr, value_enum: bool) -> Option<String> {
             };
 
             match lit {
-                Lit::Int(value) => Some(format!("-{}", value.base10_digits())),
-                Lit::Float(value) => Some(format!("-{}", float_text(value)?)),
+                Lit::Int(int_literal) => Some(format!("-{}", int_literal.base10_digits())),
+                Lit::Float(float_literal) => Some(format!("-{}", float_text(float_literal)?)),
                 _ => None,
             }
         }
@@ -55,18 +55,18 @@ fn infer_expr_text(expr: &Expr, value_enum: bool) -> Option<String> {
 /// Converts a literal into the text shown in help and generated docs.
 fn literal_text(literal: &Lit) -> Option<String> {
     match literal {
-        Lit::Bool(value) => Some(value.value().to_string()),
-        Lit::Int(value) => Some(value.base10_digits().to_string()),
-        Lit::Float(value) => float_text(value),
-        Lit::Str(value) => Some(value.value()),
-        Lit::Char(value) => Some(value.value().to_string()),
+        Lit::Bool(bool_literal) => Some(bool_literal.value().to_string()),
+        Lit::Int(int_literal) => Some(int_literal.base10_digits().to_string()),
+        Lit::Float(float_literal) => float_text(float_literal),
+        Lit::Str(text_literal) => Some(text_literal.value()),
+        Lit::Char(char_literal) => Some(char_literal.value().to_string()),
         _ => None,
     }
 }
 
 /// Formats a float literal without a trailing `.0`.
-fn float_text(value: &LitFloat) -> Option<String> {
-    value
+fn float_text(float_literal: &LitFloat) -> Option<String> {
+    float_literal
         .base10_parse::<f64>()
         .ok()
         .map(|number| number.to_string())
