@@ -2,7 +2,7 @@
 
 //! Repository checks and generated-reference commands.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use repo_kit_checks::Config;
 
@@ -22,9 +22,13 @@ fn main() -> std::process::ExitCode {
 
 /// Runs the shared repository checks plus project-local checks.
 fn check() -> std::process::ExitCode {
-    let config = Config {
-        roots: roots(),
-        ..Config::default()
+    let config = match Config::load(Path::new("xtask.toml")) {
+        Ok(config) => config,
+        Err(error) => {
+            eprintln!("{error}");
+
+            return std::process::ExitCode::FAILURE;
+        }
     };
     let failures = repo_kit_checks::check(&config);
 
@@ -39,13 +43,4 @@ fn check() -> std::process::ExitCode {
     }
 
     std::process::ExitCode::FAILURE
-}
-
-/// Returns the source roots that exist in this workspace.
-fn roots() -> Vec<PathBuf> {
-    ["src", "apps", "crates", "xtask"]
-        .into_iter()
-        .filter(|root| Path::new(root).is_dir())
-        .map(PathBuf::from)
-        .collect()
 }

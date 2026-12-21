@@ -21,6 +21,17 @@ Consumer-facing runtime crates are exposed under the `repo_tools` namespace in `
 - `repo_tools::config` - configuration builder and derive support.
 - `repo_tools::trace` - shared trace implementation covering subscriber and layer setup, console and file logging, optional Chrome Trace Event Format reports, guards, panic hook, filters and frame timing helpers.
 
+### Check configuration
+
+`repo-kit-checks` keeps every check strict by default. Consumers may place overrides in an `xtask.toml` file at the repository root and load it with `Config::load(Path::new("xtask.toml"))`; omitted keys keep their strict defaults, unknown keys are rejected, and a missing file falls back to `Config::default()`. The keys mirror the documented `Config` fields:
+
+```toml
+roots = ["crates", "xtask"]
+scalability_exempt_prefixes = ["crates/example-test-support", "xtask"]
+```
+
+The command-line runner uses `clap`: pass `--config PATH` to load a file and explicit flags to override individual values for one run.
+
 ### Configuration builder
 
 `Settings::builder()` configures argument loading, default-file generation, dynamic assignments and optional shared trace support:

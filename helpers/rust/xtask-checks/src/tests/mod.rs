@@ -1,3 +1,5 @@
+use std::path::PathBuf;
+
 use super::*;
 
 fn spacing_failures(text: &str) -> Vec<spacing::SpacingFailure> {
@@ -330,4 +332,79 @@ fn scalability_rules_require_named_worker_threads() {
     );
 
     assert!(good.is_empty(), "{good:?}");
+}
+
+#[test]
+fn config_defaults_stay_strict_without_overrides() {
+    let config = Config::from_toml("").expect("parse empty config");
+    let defaults = Config::default();
+
+    assert!(config.check_api);
+    assert!(config.check_repeated_values);
+    assert!(config.check_matches_guards);
+    assert!(config.check_layout_tables);
+    assert_eq!(config.roots, defaults.roots);
+    assert_eq!(config.max_file_lines, defaults.max_file_lines);
+}
+
+#[test]
+fn config_toml_overrides_selected_fields_and_keeps_defaults() {
+    let config = Config::from_toml(
+        "roots = [\"crates\", \"xtask\"]\ncheck_layout_tables = false\nscalability_exempt_prefixes = [\"xtask\"]\ngenerated_spellings = [\"FARM\"]\nrepeated_value_min_files = 1\n",
+    )
+    .expect("parse overrides");
+
+    assert_eq!(
+        config.roots,
+        vec![PathBuf::from("crates"), PathBuf::from("xtask")]
+    );
+    assert!(!config.check_layout_tables);
+    assert!(config.check_api);
+    assert!(config.check_repeated_values);
+    assert_eq!(
+        config.scalability_exempt_prefixes,
+        vec![PathBuf::from("xtask")]
+    );
+    assert_eq!(config.generated_spellings, vec!["FARM".to_string()]);
+    assert_eq!(config.repeated_value_min_files, 1);
+    assert_eq!(config.max_file_lines, Config::default().max_file_lines);
+}
+
+#[test]
+fn config_toml_rejects_unknown_keys_and_bad_syntax() {
+    let unknown = Config::from_toml("check_unknown = true\n").expect_err("unknown key fails");
+    let malformed = Config::from_toml("roots = [\n").expect_err("malformed TOML fails");
+
+    assert!(unknown.contains("unknown field"), "{unknown}");
+    assert!(
+        malformed.contains("invalid check configuration"),
+        "{malformed}"
+    );
+}
+
+#[test]
+fn config_load_uses_defaults_for_missing_file_and_reads_existing_file() {
+    let missing = std::env::temp_dir().join(format!(
+        "repo-kit-missing-config-{}.toml",
+        std::process::id()
+    ));
+
+    let loaded = Config::load(&missing).expect("missing file falls back to defaults");
+
+    assert_eq!(
+        loaded.max_function_lines,
+        Config::default().max_function_lines
+    );
+
+    let existing = std::env::temp_dir().join(format!(
+        "repo-kit-existing-config-{}.toml",
+        std::process::id()
+    ));
+    std::fs::write(&existing, "max_function_lines = 12\n").expect("write config");
+
+    let loaded = Config::load(&existing).expect("existing file loads");
+
+    assert_eq!(loaded.max_function_lines, 12);
+
+    let _ = std::fs::remove_file(&existing);
 }

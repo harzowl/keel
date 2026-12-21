@@ -4,21 +4,166 @@
 
 use std::path::PathBuf;
 
+use clap::{Args, Parser, Subcommand};
 use repo_kit_checks::Config;
+
+/// Command-line entry point for the shared check runner.
+#[derive(Debug, Parser)]
+#[command(name = "repo-kit-check", about = "Run shared repository checks")]
+struct Cli {
+    /// Check operation to run.
+    #[command(subcommand)]
+    command: Command,
+}
+
+/// Supported check runner commands.
+#[derive(Debug, Subcommand)]
+enum Command {
+    /// Run the configured repository checks.
+    Check {
+        /// Command-line overrides for this check run.
+        #[command(flatten)]
+        args: CheckArgs,
+    },
+}
+
+/// Command-line overrides for one check run.
+#[derive(Debug, Args)]
+struct CheckArgs {
+    /// TOML configuration file; omitted keys keep strict defaults.
+    #[arg(long)]
+    config: Option<PathBuf>,
+
+    /// Source root inspected for `.rs` files; repeat for multiple roots.
+    #[arg(long = "root")]
+    roots: Vec<PathBuf>,
+
+    /// Maximum non-blank lines in one source file.
+    #[arg(long)]
+    max_file_lines: Option<usize>,
+
+    /// Functions longer than this many lines fail, counting signature and braces.
+    #[arg(long)]
+    max_function_lines: Option<usize>,
+
+    /// Maximum brace nesting inside one function.
+    #[arg(long)]
+    max_nesting: Option<usize>,
+
+    /// Disable generic public API naming and field-shape checks.
+    #[arg(long)]
+    no_api: bool,
+
+    /// Disable repeated constant constructor and struct-literal checks.
+    #[arg(long)]
+    no_repeated_values: bool,
+
+    /// Disable literal `matches!` guard list checks.
+    #[arg(long)]
+    no_matches_guards: bool,
+
+    /// Disable hand-written layout table checks.
+    #[arg(long)]
+    no_layout_tables: bool,
+
+    /// Occurrences that trigger a repeated-value finding at the default threshold.
+    #[arg(long)]
+    repeated_value_min_occurrences: Option<usize>,
+
+    /// Distinct files required for the default repeated-value threshold.
+    #[arg(long)]
+    repeated_value_min_files: Option<usize>,
+
+    /// Occurrences that trigger a repeated-value finding at the cross-file threshold.
+    #[arg(long)]
+    repeated_value_cross_file_occurrences: Option<usize>,
+
+    /// Distinct files required for the cross-file repeated-value threshold.
+    #[arg(long)]
+    repeated_value_cross_file_files: Option<usize>,
+
+    /// Repository-relative path prefix exempt from repeated-value checks; repeatable.
+    #[arg(long = "repeated-value-exempt")]
+    repeated_value_exempt: Vec<PathBuf>,
+}
+
+impl CheckArgs {
+    /// Builds the effective configuration from the file and command-line overrides.
+    fn into_config(self) -> Result<Config, String> {
+        let mut config = match self.config {
+            Some(path) => Config::load(&path)?,
+            None => Config::default(),
+        };
+
+        if !self.roots.is_empty() {
+            config.roots = self.roots;
+        }
+
+        apply_number(&mut config.max_file_lines, self.max_file_lines);
+        apply_number(&mut config.max_function_lines, self.max_function_lines);
+        apply_number(&mut config.max_nesting, self.max_nesting);
+        apply_number(
+            &mut config.repeated_value_min_occurrences,
+            self.repeated_value_min_occurrences,
+        );
+        apply_number(
+            &mut config.repeated_value_min_files,
+            self.repeated_value_min_files,
+        );
+        apply_number(
+            &mut config.repeated_value_cross_file_occurrences,
+            self.repeated_value_cross_file_occurrences,
+        );
+        apply_number(
+            &mut config.repeated_value_cross_file_files,
+            self.repeated_value_cross_file_files,
+        );
+
+        if self.no_api {
+            config.check_api = false;
+        }
+
+        if self.no_repeated_values {
+            config.check_repeated_values = false;
+        }
+
+        if self.no_matches_guards {
+            config.check_matches_guards = false;
+        }
+
+        if self.no_layout_tables {
+            config.check_layout_tables = false;
+        }
+
+        config
+            .repeated_value_exempt_prefixes
+            .extend(self.repeated_value_exempt);
+
+        Ok(config)
+    }
+}
+
+/// Overwrites a numeric setting when the command line supplied a value.
+fn apply_number(target: &mut usize, value: Option<usize>) {
+    if let Some(value) = value {
+        *target = value;
+    }
+}
 
 /// Entry point for the `repo-kit-check` binary.
 fn main() -> std::process::ExitCode {
-    let args: Vec<String> = std::env::args().skip(1).collect();
+    let cli = Cli::parse();
 
-    let config = match configure(&args) {
-        Ok(config) => config,
-        Err(error) => {
-            eprintln!("{error}");
+    let config = match cli.command {
+        Command::Check { args } => match args.into_config() {
+            Ok(config) => config,
+            Err(error) => {
+                eprintln!("{error}");
 
-            return std::process::ExitCode::FAILURE;
-        }
+                return std::process::ExitCode::FAILURE;
+            }
+        },
     };
-
     let failures = repo_kit_checks::check(&config);
 
     if failures.is_empty() {
@@ -32,154 +177,4 @@ fn main() -> std::process::ExitCode {
     }
 
     std::process::ExitCode::FAILURE
-}
-
-/// Parses command-line arguments into one check configuration.
-fn configure(args: &[String]) -> Result<Config, String> {
-    if args.first().map(String::as_str) != Some("check") {
-        return Err(usage());
-    }
-
-    let mut config = Config::default();
-    let mut roots = Vec::new();
-    let mut index = 1;
-
-    while index < args.len() {
-        index = apply_option(args, index, &mut config, &mut roots)?;
-    }
-
-    if !roots.is_empty() {
-        config.roots = roots;
-    }
-
-    Ok(config)
-}
-
-/// Applies one option at the current argument index and returns the next index.
-fn apply_option(
-    args: &[String],
-    index: usize,
-    config: &mut Config,
-    roots: &mut Vec<PathBuf>,
-) -> Result<usize, String> {
-    match args[index].as_str() {
-        "--root" => {
-            roots.push(PathBuf::from(option_value(args, index, "--root")?));
-
-            Ok(index + 2)
-        }
-        "--max-file-lines" => {
-            config.max_file_lines = number(args, index, "--max-file-lines")?;
-
-            Ok(index + 2)
-        }
-        "--max-function-lines" => {
-            config.max_function_lines = number(args, index, "--max-function-lines")?;
-
-            Ok(index + 2)
-        }
-        "--max-nesting" => {
-            config.max_nesting = number(args, index, "--max-nesting")?;
-
-            Ok(index + 2)
-        }
-        "--no-api" => {
-            config.check_api = false;
-
-            Ok(index + 1)
-        }
-        "--no-matches-guards" => {
-            config.check_matches_guards = false;
-
-            Ok(index + 1)
-        }
-        "--no-layout-tables" => {
-            config.check_layout_tables = false;
-
-            Ok(index + 1)
-        }
-        other if other.starts_with("--repeated-value") || other == "--no-repeated-values" => {
-            apply_repeated_option(args, index, config)
-        }
-        other => Err(format!("unknown option '{other}'\n{}", usage())),
-    }
-}
-
-/// Applies one repeated-value option and returns the next argument index.
-fn apply_repeated_option(
-    args: &[String],
-    index: usize,
-    config: &mut Config,
-) -> Result<usize, String> {
-    match args[index].as_str() {
-        "--no-repeated-values" => {
-            config.check_repeated_values = false;
-
-            Ok(index + 1)
-        }
-        "--repeated-value-min-occurrences" => {
-            config.repeated_value_min_occurrences =
-                number(args, index, "--repeated-value-min-occurrences")?;
-
-            Ok(index + 2)
-        }
-        "--repeated-value-min-files" => {
-            config.repeated_value_min_files = number(args, index, "--repeated-value-min-files")?;
-
-            Ok(index + 2)
-        }
-        "--repeated-value-cross-file-occurrences" => {
-            config.repeated_value_cross_file_occurrences =
-                number(args, index, "--repeated-value-cross-file-occurrences")?;
-
-            Ok(index + 2)
-        }
-        "--repeated-value-cross-file-files" => {
-            config.repeated_value_cross_file_files =
-                number(args, index, "--repeated-value-cross-file-files")?;
-
-            Ok(index + 2)
-        }
-        "--repeated-value-exempt" => {
-            config
-                .repeated_value_exempt_prefixes
-                .push(PathBuf::from(option_value(
-                    args,
-                    index,
-                    "--repeated-value-exempt",
-                )?));
-
-            Ok(index + 2)
-        }
-        other => Err(format!("unknown option '{other}'\n{}", usage())),
-    }
-}
-
-/// Returns the value following an option or a clear error.
-fn option_value<'a>(args: &'a [String], index: usize, option: &str) -> Result<&'a str, String> {
-    args.get(index + 1)
-        .map(String::as_str)
-        .ok_or_else(|| format!("{option} needs a value"))
-}
-
-/// Parses the numeric value following an option.
-fn number(args: &[String], index: usize, option: &str) -> Result<usize, String> {
-    option_value(args, index, option)?
-        .parse()
-        .map_err(|_| format!("{option} needs a number"))
-}
-
-/// Returns the command-line usage text.
-fn usage() -> String {
-    [
-        "usage: repo-kit-check check [--root PATH]... [--max-file-lines N]",
-        "       [--max-function-lines N] [--max-nesting N] [--no-api]",
-        "       [--no-matches-guards] [--no-layout-tables]",
-        "       [--no-repeated-values] [--repeated-value-min-occurrences N]",
-        "       [--repeated-value-min-files N]",
-        "       [--repeated-value-cross-file-occurrences N]",
-        "       [--repeated-value-cross-file-files N]",
-        "       [--repeated-value-exempt PATH]...",
-    ]
-    .join("\n")
 }
