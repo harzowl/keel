@@ -43,28 +43,21 @@ const BIG_STRUCT: &str = "pub struct Big {
 
 #[test]
 fn field_budget_counts_structs_tuples_and_enum_variants() {
-    let config = Config {
-        check_similar_structs: false,
-        ..Config::default()
-    };
-    let failures = scan_with(
-        &[
-            ("src/big.rs", BIG_STRUCT),
-            (
-                "src/exact.rs",
-                "pub struct Exact { a: u8, b: u8, c: u8, d: u8, e: u8, f: u8, g: u8, h: u8, i: u8, j: u8, k: u8, l: u8 }",
-            ),
-            (
-                "src/tuple.rs",
-                "pub struct Tuple(u8, u8, u8, u8, u8, u8, u8, u8, u8, u8, u8, u8, u8);",
-            ),
-            (
-                "src/mode.rs",
-                "pub enum Mode { Ok, Large { a: u8, b: u8, c: u8, d: u8, e: u8, f: u8, g: u8, h: u8, i: u8, j: u8, k: u8, l: u8, m: u8 } }",
-            ),
-        ],
-        &config,
-    );
+    let failures = scan(&[
+        ("src/big.rs", BIG_STRUCT),
+        (
+            "src/exact.rs",
+            "pub struct Exact { a: u8, b: u8, c: u8, d: u8, e: u8, f: u8, g: u8, h: u8, i: u8, j: u8, k: u8, l: u8 }",
+        ),
+        (
+            "src/tuple.rs",
+            "pub struct Tuple(u8, u8, u8, u8, u8, u8, u8, u8, u8, u8, u8, u8, u8);",
+        ),
+        (
+            "src/mode.rs",
+            "pub enum Mode { Ok, Large { a: u8, b: u8, c: u8, d: u8, e: u8, f: u8, g: u8, h: u8, i: u8, j: u8, k: u8, l: u8, m: u8 } }",
+        ),
+    ]);
 
     assert_eq!(failures.len(), 3, "{failures:?}");
     assert!(has(
@@ -138,46 +131,6 @@ fn mixed_composition_fails_for_one_loose_field_and_enum_variants() {
 }
 
 #[test]
-fn similar_structs_cluster_ignores_order_and_visibility() {
-    let first = "pub struct Alpha { pub a: u8, pub b: u16, pub c: u32, pub d: String }";
-    let second = "/// docs\nstruct Beta { d: String, c: u32, b: u16, a: u8 }";
-    let failures = scan(&[("src/zeta.rs", first), ("src/alpha.rs", second)]);
-
-    assert_eq!(failures.len(), 1, "{failures:?}");
-    assert!(has(
-        &failures,
-        "Beta overlaps Alpha (src/zeta.rs:1) in 4/4 fields (100%)"
-    ));
-    assert!(has(
-        &failures,
-        "extract shared fields into a record and compose it into both"
-    ));
-}
-
-#[test]
-fn similar_structs_below_shared_or_percent_thresholds_pass() {
-    let low_shared = "pub struct A { a: u8, b: u8, c: u8 }
-        pub struct B { a: u8, b: u8, c: u8 }";
-    let low_percent = "pub struct A { a: u8, b: u8, c: u8, d: u8, extra_one: u8, extra_two: u8 }
-        pub struct B { a: u8, b: u8, c: u8, d: u8, other_one: u8, other_two: u8 }";
-    let failures = scan(&[("src/a.rs", low_shared), ("src/b.rs", low_percent)]);
-
-    assert!(failures.is_empty(), "{failures:?}");
-}
-
-#[test]
-fn similar_struct_cluster_reports_once_with_all_locations() {
-    let source = "pub struct One { a: u8, b: u8, c: u8, d: u8 }
-        pub struct Two { a: u8, b: u8, c: u8, d: u8 }
-        pub struct Three { a: u8, b: u8, c: u8, d: u8 }";
-    let failures = scan(&[("src/cluster.rs", source)]);
-
-    assert_eq!(failures.len(), 1, "{failures:?}");
-    assert!(has(&failures, "Two (src/cluster.rs:2)"));
-    assert!(has(&failures, "Three (src/cluster.rs:3)"));
-}
-
-#[test]
 fn test_support_paths_and_cfg_test_modules_are_ignored() {
     let big = format!("#[cfg(test)]\nmod tests {{\n{BIG_STRUCT}\n}}");
     let failures = scan(&[
@@ -195,13 +148,9 @@ fn struct_check_config_defaults_and_toggles_apply() {
     assert!(defaults.check_struct_size);
     assert_eq!(defaults.max_struct_fields, 12);
     assert_eq!(defaults.max_container_bag_fields, 8);
-    assert!(defaults.check_similar_structs);
-    assert_eq!(defaults.similar_struct_min_shared, 4);
-    assert_eq!(defaults.similar_struct_min_percent, 75);
 
     let disabled = Config {
         check_struct_size: false,
-        check_similar_structs: false,
         ..Config::default()
     };
     let failures = scan_with(&[("src/big.rs", BIG_STRUCT)], &disabled);

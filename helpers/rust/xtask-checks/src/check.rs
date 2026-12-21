@@ -111,7 +111,7 @@ struct CheckScanners {
     /// Public constructor builders and explicit-default checks.
     builders: builders::Scanner,
 
-    /// Struct field budgets, composition, similarity and inline exemptions.
+    /// Struct field budgets, composition and inline exemptions.
     structs: structs::Scanner,
 }
 
@@ -281,9 +281,7 @@ impl<'a> Check<'a> {
             self.scanners.builders.file(path, parsed);
         }
 
-        if (self.context.config.check_struct_size || self.context.config.check_similar_structs)
-            && !test_support
-        {
+        if self.context.config.check_struct_size && !test_support {
             self.scanners.structs.file(path, text, parsed);
         }
 

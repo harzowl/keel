@@ -1,7 +1,6 @@
-//! Struct field budgets, composition and duplication checks.
+//! Struct field budgets and composition checks.
 
 mod rules;
-mod similar;
 mod types;
 
 use std::collections::HashSet;
@@ -38,9 +37,6 @@ struct Record {
 
     /// Declared fields in source order.
     fields: Vec<FieldInfo>,
-
-    /// Whether the record participates in similar-struct clustering.
-    similar: bool,
 }
 
 /// Accumulates struct records across production source files.
@@ -53,15 +49,6 @@ pub(crate) struct Scanner {
 
     /// Maximum fields sharing one container family; zero disables.
     max_container_bag_fields: usize,
-
-    /// Whether similar struct signatures are reported.
-    check_similar_structs: bool,
-
-    /// Minimum shared fields for overlap.
-    similar_min_shared: usize,
-
-    /// Minimum percentage overlap for overlap.
-    similar_min_percent: usize,
 
     /// Declared struct and enum names in the scanned workspace.
     workspace_types: HashSet<String>,
@@ -83,9 +70,6 @@ impl Scanner {
             check_struct_size: config.check_struct_size,
             max_struct_fields: config.max_struct_fields,
             max_container_bag_fields: config.max_container_bag_fields,
-            check_similar_structs: config.check_similar_structs,
-            similar_min_shared: config.similar_struct_min_shared,
-            similar_min_percent: config.similar_struct_min_percent,
             workspace_types: HashSet::new(),
             records: Vec::new(),
         }
@@ -110,15 +94,6 @@ impl Scanner {
                 &self.workspace_types,
                 self.max_struct_fields,
                 self.max_container_bag_fields,
-                &mut failures,
-            );
-        }
-
-        if self.check_similar_structs {
-            similar::push_failures(
-                &self.records,
-                self.similar_min_shared,
-                self.similar_min_percent,
                 &mut failures,
             );
         }
@@ -164,15 +139,11 @@ impl Scanner {
 
         self.workspace_types.insert(name.clone());
 
-        let fields = fields_info(&decl.fields);
-        let similar = matches!(decl.fields, syn::Fields::Named(_));
-
         self.records.push(Record {
             path: path.to_path_buf(),
             line: decl.ident.span().start().line,
             owner: name,
-            fields,
-            similar,
+            fields: fields_info(&decl.fields),
         });
     }
 
@@ -194,7 +165,6 @@ impl Scanner {
                 line: variant.ident.span().start().line,
                 owner,
                 fields: fields_info(&variant.fields),
-                similar: false,
             });
         }
     }

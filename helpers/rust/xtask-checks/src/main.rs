@@ -86,10 +86,6 @@ struct CheckArgs {
     #[arg(long)]
     no_struct_size: bool,
 
-    /// Disable near-duplicate struct signature checks.
-    #[arg(long)]
-    no_similar_structs: bool,
-
     /// Maximum fields allowed on one struct or enum variant payload.
     #[arg(long)]
     max_struct_fields: Option<usize>,
@@ -97,14 +93,6 @@ struct CheckArgs {
     /// Maximum fields sharing one outer container family; zero disables.
     #[arg(long)]
     max_container_bag_fields: Option<usize>,
-
-    /// Minimum shared fields required for two structs to overlap.
-    #[arg(long)]
-    similar_struct_min_shared: Option<usize>,
-
-    /// Minimum percentage overlap required for two structs to report.
-    #[arg(long)]
-    similar_struct_min_percent: Option<usize>,
 
     /// Occurrences that trigger a repeated-value finding at the default threshold.
     #[arg(long)]
@@ -163,14 +151,6 @@ impl CheckArgs {
             &mut config.max_container_bag_fields,
             self.max_container_bag_fields,
         );
-        apply_number(
-            &mut config.similar_struct_min_shared,
-            self.similar_struct_min_shared,
-        );
-        apply_number(
-            &mut config.similar_struct_min_percent,
-            self.similar_struct_min_percent,
-        );
 
         if self.no_api {
             config.check_api = false;
@@ -198,10 +178,6 @@ impl CheckArgs {
 
         if self.no_struct_size {
             config.check_struct_size = false;
-        }
-
-        if self.no_similar_structs {
-            config.check_similar_structs = false;
         }
 
         config

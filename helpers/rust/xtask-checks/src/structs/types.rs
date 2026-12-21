@@ -2,7 +2,6 @@
 
 use std::collections::HashSet;
 
-use quote::ToTokens;
 use syn::{Field, Type};
 
 /// Standard container families counted by the container-bag check.
@@ -124,15 +123,6 @@ fn is_primitive_or_string(name: &str) -> bool {
             | "f32"
             | "f64"
     )
-}
-
-/// Normalizes a type to a whitespace-free token spelling.
-pub(super) fn normalized_type(ty: &Type) -> String {
-    ty.to_token_stream()
-        .to_string()
-        .chars()
-        .filter(|character| !character.is_whitespace())
-        .collect()
 }
 
 /// Strips references, parentheses and groups around a type.
