@@ -73,6 +73,12 @@ pub struct Config {
     /// Repository-relative path prefixes exempt from builder checks.
     pub builder_exempt_prefixes: Vec<PathBuf>,
 
+    /// Whether hand-parsed command-line argument checks run.
+    pub check_cli_args: bool,
+
+    /// Repository-relative path prefixes exempt from command-line argument checks.
+    pub cli_args_exempt_prefixes: Vec<PathBuf>,
+
     /// Whether struct field budgets and container bag checks run.
     pub check_struct_size: bool,
 
@@ -163,6 +169,8 @@ impl Default for Config {
             ownership_exempt_prefixes: Vec::new(),
             check_builders: true,
             builder_exempt_prefixes: Vec::new(),
+            check_cli_args: true,
+            cli_args_exempt_prefixes: Vec::new(),
             check_struct_size: true,
             max_struct_fields: 12,
             max_container_bag_fields: 8,

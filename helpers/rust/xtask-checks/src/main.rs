@@ -86,6 +86,14 @@ struct CheckArgs {
     #[arg(long = "builder-exempt")]
     builder_exempt: Vec<PathBuf>,
 
+    /// Disable hand-parsed command-line argument checks.
+    #[arg(long)]
+    no_cli_args: bool,
+
+    /// Repository-relative path prefix exempt from command-line argument checks; repeatable.
+    #[arg(long = "cli-args-exempt")]
+    cli_args_exempt: Vec<PathBuf>,
+
     /// Disable struct field budget and container bag checks.
     #[arg(long)]
     no_struct_size: bool,
@@ -222,6 +230,10 @@ impl CheckArgs {
             config.check_builders = false;
         }
 
+        if self.no_cli_args {
+            config.check_cli_args = false;
+        }
+
         if self.no_struct_size {
             config.check_struct_size = false;
         }
@@ -233,6 +245,7 @@ impl CheckArgs {
             .ownership_exempt_prefixes
             .extend(self.function_ownership_exempt);
         config.builder_exempt_prefixes.extend(self.builder_exempt);
+        config.cli_args_exempt_prefixes.extend(self.cli_args_exempt);
 
         Ok(config)
     }
