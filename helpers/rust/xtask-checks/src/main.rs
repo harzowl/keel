@@ -38,6 +38,10 @@ struct CheckArgs {
     #[arg(long = "root")]
     roots: Vec<PathBuf>,
 
+    /// Directory root scanned by the layout check; repeat for multiple roots.
+    #[arg(long = "layout-root")]
+    layout_root: Vec<PathBuf>,
+
     /// Non-blank line count above which a source file emits a warning recommending a split.
     #[arg(long)]
     max_file_lines: Option<usize>,
@@ -125,6 +129,10 @@ impl CheckArgs {
 
         if !self.roots.is_empty() {
             config.roots = self.roots;
+        }
+
+        if !self.layout_root.is_empty() {
+            config.directory_layout_roots = self.layout_root;
         }
 
         apply_number(&mut config.max_file_lines, self.max_file_lines);
