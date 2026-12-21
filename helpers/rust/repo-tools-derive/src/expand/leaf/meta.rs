@@ -92,12 +92,12 @@ impl Leaf {
 }
 
 /// Returns a literal option for generated metadata.
-pub(super) fn option_lit(value: Option<&str>, span: proc_macro2::Span) -> TokenStream {
-    match value {
-        Some(value) => {
-            let value = LitStr::new(value, span);
+pub(super) fn option_lit(option_value: Option<&str>, span: proc_macro2::Span) -> TokenStream {
+    match option_value {
+        Some(option_text) => {
+            let string_literal = LitStr::new(option_text, span);
 
-            quote!(Some(#value))
+            quote!(Some(#string_literal))
         }
         None => quote!(None),
     }

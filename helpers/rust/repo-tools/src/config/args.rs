@@ -29,8 +29,10 @@ impl SetArguments {
                         .to_string_lossy()
                         .into_owned(),
                 );
-            } else if let Some(value) = arg.to_str().and_then(|arg| arg.strip_prefix("--set=")) {
-                pairs.push(value.to_string());
+            } else if let Some(inline_pair) =
+                arg.to_str().and_then(|arg| arg.strip_prefix("--set="))
+            {
+                pairs.push(inline_pair.to_string());
             } else {
                 kept.push(arg);
             }

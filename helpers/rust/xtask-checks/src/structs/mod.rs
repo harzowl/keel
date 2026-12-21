@@ -141,8 +141,8 @@ impl Scanner {
     }
 
     /// Scans one non-test item.
-    fn visit_item(&mut self, path: &Path, item: &syn::Item) {
-        match item {
+    fn visit_item(&mut self, path: &Path, syntax_item: &syn::Item) {
+        match syntax_item {
             syn::Item::Struct(decl) => self.struct_item(path, decl),
             syn::Item::Enum(decl) => self.enum_item(path, decl),
             syn::Item::Mod(decl) => {

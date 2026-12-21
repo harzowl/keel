@@ -217,9 +217,9 @@ impl CheckArgs {
 }
 
 /// Overwrites a numeric setting when the command line supplied a value.
-fn apply_number(target: &mut usize, value: Option<usize>) {
-    if let Some(value) = value {
-        *target = value;
+fn apply_number(target: &mut usize, override_value: Option<usize>) {
+    if let Some(override_value) = override_value {
+        *target = override_value;
     }
 }
 

@@ -22,7 +22,7 @@ pub(super) struct FieldValue {
     pub(super) field: String,
 
     /// Normalized constant value assigned to the field.
-    pub(super) value: String,
+    pub(super) normalized_value: String,
 }
 
 /// Kind of repeated constant occurrence recorded for one target type.
@@ -40,7 +40,7 @@ pub(super) enum EventKind {
         index: usize,
 
         /// Normalized constant value at that position.
-        value: String,
+        normalized_value: String,
     },
 
     /// All explicit constant fields of one struct literal.
@@ -55,7 +55,7 @@ pub(super) enum EventKind {
         field: String,
 
         /// Normalized constant value assigned to the field.
-        value: String,
+        normalized_value: String,
     },
 }
 
@@ -87,20 +87,26 @@ impl Event {
     pub(super) fn group_key(&self) -> String {
         match &self.kind {
             EventKind::Tuple { args } => format!("tuple|{}|{}", self.site.target, args.join(",")),
-            EventKind::Argument { index, value } => {
-                format!("argument|{}|{index}|{value}", self.site.target)
+            EventKind::Argument {
+                index,
+                normalized_value,
+            } => {
+                format!("argument|{}|{index}|{normalized_value}", self.site.target)
             }
             EventKind::Fields { fields } => {
                 let rendered = fields
                     .iter()
-                    .map(|entry| format!("{}={}", entry.field, entry.value))
+                    .map(|entry| format!("{}={}", entry.field, entry.normalized_value))
                     .collect::<Vec<_>>()
                     .join(",");
 
                 format!("fields|{}|{rendered}", self.site.target)
             }
-            EventKind::Field { field, value } => {
-                format!("field|{}|{field}|{value}", self.site.target)
+            EventKind::Field {
+                field,
+                normalized_value,
+            } => {
+                format!("field|{}|{field}|{normalized_value}", self.site.target)
             }
         }
     }
@@ -114,7 +120,7 @@ impl Event {
     }
 
     /// Returns the deterministic earliest occurrence in one value group.
-    pub(super) fn first(group: &[Event]) -> Option<&Event> {
+    pub(super) fn earliest(group: &[Event]) -> Option<&Event> {
         group.iter().min_by(|left, right| {
             left.site
                 .path
@@ -135,14 +141,17 @@ impl Event {
                 self.site.target,
                 args.join(", ")
             ),
-            EventKind::Argument { index, value } => format!(
-                "repeated argument {index} value {value} for {} across {occurrences} calls in {files} files; {action}",
+            EventKind::Argument {
+                index,
+                normalized_value,
+            } => format!(
+                "repeated argument {index} value {normalized_value} for {} across {occurrences} calls in {files} files; {action}",
                 self.site.target
             ),
             EventKind::Fields { fields } => {
                 let rendered = fields
                     .iter()
-                    .map(|entry| format!("{}: {}", entry.field, entry.value))
+                    .map(|entry| format!("{}: {}", entry.field, entry.normalized_value))
                     .collect::<Vec<_>>()
                     .join(", ");
 
@@ -151,8 +160,11 @@ impl Event {
                     self.site.target
                 )
             }
-            EventKind::Field { field, value } => format!(
-                "repeated struct field {field}: {value} for {} across {occurrences} literals in {files} files; {action}",
+            EventKind::Field {
+                field,
+                normalized_value,
+            } => format!(
+                "repeated struct field {field}: {normalized_value} for {} across {occurrences} literals in {files} files; {action}",
                 self.site.target
             ),
         };

@@ -8,6 +8,7 @@ mod check;
 mod config;
 mod consts;
 mod docs;
+mod names;
 mod ownership;
 mod repeated;
 mod scalability;

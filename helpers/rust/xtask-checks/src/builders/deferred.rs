@@ -49,14 +49,14 @@ impl Visit<'_> for DeferredVisitor<'_> {
     fn visit_expr_method_call(&mut self, node: &ExprMethodCall) {
         let method = node.method.to_string();
 
-        if let Some(input) = direct_ident(&node.receiver)
+        if let Some(constructor_input) = direct_ident(&node.receiver)
             && (method.starts_with("unwrap_or") || method.starts_with("map_or"))
-            && self.inputs.contains(&input)
+            && self.inputs.contains(&constructor_input)
         {
             self.findings.push(Finding {
                 line: node.span().start().line,
                 message: format!(
-                    "constructor input `{input}` resolves its default later with `{method}`; use a required input or #[builder(default = <owner expression>)]"
+                    "constructor input `{constructor_input}` resolves its default later with `{method}`; use a required input or #[builder(default = <owner expression>)]"
                 ),
             });
         }

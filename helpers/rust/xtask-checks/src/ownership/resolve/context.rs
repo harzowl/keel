@@ -199,16 +199,16 @@ impl<'a, 'b> ResolveContext<'a, 'b> {
 
     /// Converts crate, module and alias paths into an absolute path candidate.
     fn absolute_path(&self, segments: &[String]) -> Option<AbsolutePath> {
-        let first = segments.first()?;
+        let leading_segment = segments.first()?;
 
-        if first == "crate" {
+        if leading_segment == "crate" {
             return Some(AbsolutePath {
                 crate_name: self.scope.crate_name.clone(),
                 parts: segments[1..].to_vec(),
             });
         }
 
-        if first == "self" {
+        if leading_segment == "self" {
             let mut parts = self.scope.module.clone();
 
             parts.extend_from_slice(&segments[1..]);
@@ -219,13 +219,13 @@ impl<'a, 'b> ResolveContext<'a, 'b> {
             });
         }
 
-        if first == "super" {
+        if leading_segment == "super" {
             return Some(self.super_path(segments));
         }
 
-        if self.workspace.crates.contains(first) {
+        if self.workspace.crates.contains(leading_segment) {
             return Some(AbsolutePath {
-                crate_name: first.clone(),
+                crate_name: leading_segment.clone(),
                 parts: segments[1..].to_vec(),
             });
         }

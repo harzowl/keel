@@ -48,82 +48,88 @@ impl Scanner {
 
 /// Walks module items in source order.
 fn visit_items(items: &[syn::Item], test_support: bool, violations: &mut Vec<Violation>) {
-    for item in items {
-        visit_item(item, test_support, violations);
+    for syntax_item in items {
+        visit_item(syntax_item, test_support, violations);
     }
 }
 
 /// Checks one item and descends into inline modules.
-fn visit_item(item: &syn::Item, test_support: bool, violations: &mut Vec<Violation>) {
-    if has_test_attribute(item_attributes(item)) {
+fn visit_item(syntax_item: &syn::Item, test_support: bool, violations: &mut Vec<Violation>) {
+    if has_test_attribute(item_attributes(syntax_item)) {
         return;
     }
 
-    match item {
+    match syntax_item {
         syn::Item::Mod(module) => {
             if let Some((_, items)) = &module.content {
                 visit_items(items, test_support, violations);
             }
         }
-        syn::Item::Struct(item) => check_struct(item, test_support, violations),
-        syn::Item::Enum(item) => check_enum(item, test_support, violations),
-        syn::Item::Union(item) => check_union(item, test_support, violations),
-        syn::Item::Type(item) => {
-            check_type_name(&item.ident, item.span(), violations);
+        syn::Item::Struct(struct_item) => check_struct(struct_item, test_support, violations),
+        syn::Item::Enum(enum_item) => check_enum(enum_item, test_support, violations),
+        syn::Item::Union(union_item) => check_union(union_item, test_support, violations),
+        syn::Item::Type(type_item) => {
+            check_type_name(&type_item.ident, type_item.span(), violations);
             check_type_alias(
-                &item.ident,
-                &item.ty,
-                item.ident.span(),
+                &type_item.ident,
+                &type_item.ty,
+                type_item.ident.span(),
                 test_support,
                 violations,
             );
         }
-        syn::Item::Fn(item) => check_signature(&item.sig, test_support, violations),
-        syn::Item::Impl(item) => check_impl(item, test_support, violations),
-        syn::Item::Trait(item) => check_trait(item, test_support, violations),
+        syn::Item::Fn(function_item) => {
+            check_signature(&function_item.sig, test_support, violations);
+        }
+        syn::Item::Impl(impl_item) => check_impl(impl_item, test_support, violations),
+        syn::Item::Trait(trait_item) => check_trait(trait_item, test_support, violations),
         _ => {}
     }
 }
 
 /// Returns the outer attributes of one item.
-pub(crate) fn item_attributes(item: &syn::Item) -> &[syn::Attribute] {
-    match item {
-        syn::Item::Const(item) => &item.attrs,
-        syn::Item::Enum(item) => &item.attrs,
-        syn::Item::ExternCrate(item) => &item.attrs,
-        syn::Item::Fn(item) => &item.attrs,
-        syn::Item::ForeignMod(item) => &item.attrs,
-        syn::Item::Impl(item) => &item.attrs,
-        syn::Item::Macro(item) => &item.attrs,
-        syn::Item::Mod(item) => &item.attrs,
-        syn::Item::Static(item) => &item.attrs,
-        syn::Item::Struct(item) => &item.attrs,
-        syn::Item::Trait(item) => &item.attrs,
-        syn::Item::TraitAlias(item) => &item.attrs,
-        syn::Item::Type(item) => &item.attrs,
-        syn::Item::Union(item) => &item.attrs,
-        syn::Item::Use(item) => &item.attrs,
+pub(crate) fn item_attributes(syntax_item: &syn::Item) -> &[syn::Attribute] {
+    match syntax_item {
+        syn::Item::Const(const_item) => &const_item.attrs,
+        syn::Item::Enum(enum_item) => &enum_item.attrs,
+        syn::Item::ExternCrate(extern_crate_item) => &extern_crate_item.attrs,
+        syn::Item::Fn(function_item) => &function_item.attrs,
+        syn::Item::ForeignMod(foreign_mod_item) => &foreign_mod_item.attrs,
+        syn::Item::Impl(impl_item) => &impl_item.attrs,
+        syn::Item::Macro(macro_item) => &macro_item.attrs,
+        syn::Item::Mod(module_item) => &module_item.attrs,
+        syn::Item::Static(static_item) => &static_item.attrs,
+        syn::Item::Struct(struct_item) => &struct_item.attrs,
+        syn::Item::Trait(trait_item) => &trait_item.attrs,
+        syn::Item::TraitAlias(trait_alias_item) => &trait_alias_item.attrs,
+        syn::Item::Type(type_item) => &type_item.attrs,
+        syn::Item::Union(union_item) => &union_item.attrs,
+        syn::Item::Use(use_item) => &use_item.attrs,
         _ => &[],
     }
 }
 
 /// Checks one struct declaration.
-fn check_struct(item: &syn::ItemStruct, test_support: bool, violations: &mut Vec<Violation>) {
-    check_type_name(&item.ident, item.span(), violations);
+fn check_struct(
+    struct_item: &syn::ItemStruct,
+    test_support: bool,
+    violations: &mut Vec<Violation>,
+) {
+    check_type_name(&struct_item.ident, struct_item.span(), violations);
 
-    if !test_support && matches!(&item.fields, syn::Fields::Unnamed(_)) {
+    if !test_support && matches!(&struct_item.fields, syn::Fields::Unnamed(_)) {
         violations.push(Violation {
-            line: item.ident.span().start().line,
-            message: format!("{} has unnamed fields", item.ident),
+            line: struct_item.ident.span().start().line,
+            message: format!("{} has unnamed fields", struct_item.ident),
         });
     }
 
-    for field in &item.fields {
+    for field in &struct_item.fields {
         check_field(
             &field.ident,
             &field.ty,
             field.span(),
-            &item.ident,
+            &struct_item.ident,
             test_support,
             violations,
         );
@@ -131,10 +137,10 @@ fn check_struct(item: &syn::ItemStruct, test_support: bool, violations: &mut Vec
 }
 
 /// Checks one enum declaration and its variant fields.
-fn check_enum(item: &syn::ItemEnum, test_support: bool, violations: &mut Vec<Violation>) {
-    check_type_name(&item.ident, item.span(), violations);
+fn check_enum(enum_item: &syn::ItemEnum, test_support: bool, violations: &mut Vec<Violation>) {
+    check_type_name(&enum_item.ident, enum_item.span(), violations);
 
-    for variant in &item.variants {
+    for variant in &enum_item.variants {
         check_variant(variant, test_support, violations);
     }
 }
@@ -161,15 +167,15 @@ fn check_variant(variant: &syn::Variant, test_support: bool, violations: &mut Ve
 }
 
 /// Checks one union declaration and its fields.
-fn check_union(item: &syn::ItemUnion, test_support: bool, violations: &mut Vec<Violation>) {
-    check_type_name(&item.ident, item.span(), violations);
+fn check_union(union_item: &syn::ItemUnion, test_support: bool, violations: &mut Vec<Violation>) {
+    check_type_name(&union_item.ident, union_item.span(), violations);
 
-    for field in &item.fields.named {
+    for field in &union_item.fields.named {
         check_field(
             &field.ident,
             &field.ty,
             field.span(),
-            &item.ident,
+            &union_item.ident,
             test_support,
             violations,
         );
@@ -184,8 +190,8 @@ fn check_signature(sig: &syn::Signature, test_support: bool, violations: &mut Ve
 
     let function = sig.ident.to_string();
 
-    for input in &sig.inputs {
-        check_argument(&function, input, violations);
+    for function_argument in &sig.inputs {
+        check_argument(&function, function_argument, violations);
     }
 
     if let ReturnType::Type(_, ty) = &sig.output
@@ -202,8 +208,8 @@ fn check_signature(sig: &syn::Signature, test_support: bool, violations: &mut Ve
 }
 
 /// Checks one function parameter for a forbidden shape.
-fn check_argument(function: &str, input: &syn::FnArg, violations: &mut Vec<Violation>) {
-    match input {
+fn check_argument(function: &str, function_argument: &syn::FnArg, violations: &mut Vec<Violation>) {
+    match function_argument {
         syn::FnArg::Typed(argument) => check_typed_argument(function, argument, violations),
         syn::FnArg::Receiver(receiver) => check_receiver(function, receiver, violations),
     }
@@ -253,8 +259,8 @@ fn argument_name(pat: &syn::Pat) -> Option<String> {
 }
 
 /// Checks methods and associated types in one impl block.
-fn check_impl(item: &syn::ItemImpl, test_support: bool, violations: &mut Vec<Violation>) {
-    for entry in &item.items {
+fn check_impl(impl_item: &syn::ItemImpl, test_support: bool, violations: &mut Vec<Violation>) {
+    for entry in &impl_item.items {
         match entry {
             syn::ImplItem::Fn(method) if !has_test_attribute(&method.attrs) => {
                 check_signature(&method.sig, test_support, violations);
@@ -274,8 +280,8 @@ fn check_impl(item: &syn::ItemImpl, test_support: bool, violations: &mut Vec<Vio
 }
 
 /// Checks methods and associated types in one trait definition.
-fn check_trait(item: &syn::ItemTrait, test_support: bool, violations: &mut Vec<Violation>) {
-    for entry in &item.items {
+fn check_trait(trait_item: &syn::ItemTrait, test_support: bool, violations: &mut Vec<Violation>) {
+    for entry in &trait_item.items {
         match entry {
             syn::TraitItem::Fn(method) if !has_test_attribute(&method.attrs) => {
                 check_signature(&method.sig, test_support, violations);

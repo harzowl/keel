@@ -38,7 +38,7 @@ struct LiteralUse {
     line: usize,
 
     /// String literal being tested or matched.
-    value: String,
+    literal_text: String,
 }
 
 /// One previously seen mapping table.
@@ -133,13 +133,13 @@ impl Scanner {
     /// Resolves literal branches once every file has contributed spellings.
     pub(crate) fn finish(mut self) -> Vec<Failure> {
         for literal in self.uses {
-            if self.spellings.contains(literal.value.as_str()) {
+            if self.spellings.contains(literal.literal_text.as_str()) {
                 self.failures.push(Failure {
                     path: literal.path,
                     line: literal.line,
                     message: format!(
                         "branches on generated value spelling {:?}; use the enum's metadata, Display or FromStr (No shadow tables)",
-                        literal.value
+                        literal.literal_text
                     ),
                 });
             }
@@ -181,24 +181,24 @@ struct MatchesPattern {
 }
 
 impl Parse for MatchesPattern {
-    fn parse(input: ParseStream) -> syn::Result<Self> {
-        let _subject: Expr = input.parse()?;
-        input.parse::<Token![,]>()?;
+    fn parse(parse_stream: ParseStream) -> syn::Result<Self> {
+        let _subject: Expr = parse_stream.parse()?;
+        parse_stream.parse::<Token![,]>()?;
 
-        let pattern = Pat::parse_multi_with_leading_vert(input)?;
+        let pattern = Pat::parse_multi_with_leading_vert(parse_stream)?;
 
-        if input.peek(Token![if]) {
-            input.parse::<Token![if]>()?;
+        if parse_stream.peek(Token![if]) {
+            parse_stream.parse::<Token![if]>()?;
 
-            let _guard: Expr = input.parse()?;
+            let _guard: Expr = parse_stream.parse()?;
         }
 
-        if input.peek(Token![,]) {
-            input.parse::<Token![,]>()?;
+        if parse_stream.peek(Token![,]) {
+            parse_stream.parse::<Token![,]>()?;
         }
 
-        if !input.is_empty() {
-            return Err(input.error("unexpected tokens in matches! arguments"));
+        if !parse_stream.is_empty() {
+            return Err(parse_stream.error("unexpected tokens in matches! arguments"));
         }
 
         Ok(Self { pattern })
@@ -235,11 +235,11 @@ impl FileChecker<'_> {
         for literal in literals {
             keys.insert(literal.key);
 
-            if let Some(value) = literal.string {
+            if let Some(literal_text) = literal.string {
                 self.scanner.uses.push(LiteralUse {
                     path: self.report.path.to_path_buf(),
                     line: literal.line,
-                    value,
+                    literal_text,
                 });
             }
         }
@@ -309,7 +309,7 @@ impl FileChecker<'_> {
             self.scanner.uses.push(LiteralUse {
                 path: self.report.path.to_path_buf(),
                 line: text.span().start().line,
-                value: text.value(),
+                literal_text: text.value(),
             });
         }
     }

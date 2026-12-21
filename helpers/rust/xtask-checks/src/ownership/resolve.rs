@@ -86,7 +86,7 @@ fn check_free_function<'a>(decl: &FunctionDecl, workspace: &Workspace<'a>) -> Op
         workspace,
         self_type: None,
     };
-    let first = decl
+    let first_target = decl
         .first_param
         .as_ref()
         .and_then(|parameter| context.local_from_type(&parameter.ty));
@@ -96,7 +96,7 @@ fn check_free_function<'a>(decl: &FunctionDecl, workspace: &Workspace<'a>) -> Op
         .as_ref()
         .and_then(|ty| context.classify_success(ty));
     let parameter = decl.first_param.as_ref();
-    let message = build_free_message(decl, parameter, first, success.as_ref(), workspace)?;
+    let message = build_free_message(decl, parameter, first_target, success.as_ref(), workspace)?;
 
     Some(Failure {
         path: decl.identity.path.clone(),
@@ -109,11 +109,11 @@ fn check_free_function<'a>(decl: &FunctionDecl, workspace: &Workspace<'a>) -> Op
 fn build_free_message(
     decl: &FunctionDecl,
     parameter: Option<&FirstParam>,
-    first: Option<&TypeDecl>,
+    first_target: Option<&TypeDecl>,
     success: Option<&SuccessKind<'_>>,
     workspace: &Workspace<'_>,
 ) -> Option<String> {
-    if let Some(receiver) = first {
+    if let Some(receiver) = first_target {
         return receiver_message(decl, parameter, receiver, success, workspace);
     }
 

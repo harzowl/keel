@@ -8,11 +8,11 @@ use crate::model::{docs_for, kebab_value};
 
 /// One documented enum variant.
 struct Variant {
-    /// Source of the kebab-case `value`.
+    /// Source identifier whose name derives the kebab-case spelling.
     ident: Ident,
 
-    /// Kebab-case value written in TOML and on the command line.
-    value: LitStr,
+    /// Kebab-case spelling written in TOML and on the command line.
+    spelling: LitStr,
 
     /// Optional UI label from `#[value(label = "...")]`.
     label: Option<LitStr>,
@@ -22,9 +22,9 @@ struct Variant {
 }
 
 /// Emits `VALUES`, `ValueEnum`, `Display`, `FromStr` and `Deserialize` for one enum.
-pub(crate) fn expand(input: DeriveInput) -> syn::Result<TokenStream> {
-    let name = &input.ident;
-    let variants = parse(&input)?;
+pub(crate) fn expand(derive_input: DeriveInput) -> syn::Result<TokenStream> {
+    let name = &derive_input.ident;
+    let variants = parse(&derive_input)?;
     let values = values_const(name, &variants);
     let value_enum = value_enum_impl(name, &variants);
     let display = display_impl(name, &variants);
@@ -43,9 +43,9 @@ pub(crate) fn expand(input: DeriveInput) -> syn::Result<TokenStream> {
 }
 
 /// Parses and validates the enum variants.
-fn parse(input: &DeriveInput) -> syn::Result<Vec<Variant>> {
-    let name = &input.ident;
-    let Data::Enum(data) = &input.data else {
+fn parse(derive_input: &DeriveInput) -> syn::Result<Vec<Variant>> {
+    let name = &derive_input.ident;
+    let Data::Enum(enum_data) = &derive_input.data else {
         return Err(syn::Error::new_spanned(
             name,
             "settings values must be an enum",
@@ -53,7 +53,7 @@ fn parse(input: &DeriveInput) -> syn::Result<Vec<Variant>> {
     };
     let mut variants = Vec::new();
 
-    for variant in &data.variants {
+    for variant in &enum_data.variants {
         let Fields::Unit = variant.fields else {
             return Err(syn::Error::new_spanned(
                 &variant.ident,
@@ -65,7 +65,7 @@ fn parse(input: &DeriveInput) -> syn::Result<Vec<Variant>> {
         let label = parse_label(&variant.attrs)?;
         variants.push(Variant {
             ident: variant.ident.clone(),
-            value: LitStr::new(&kebab_value(&variant.ident), variant.ident.span()),
+            spelling: LitStr::new(&kebab_value(&variant.ident), variant.ident.span()),
             label,
             help: LitStr::new(&docs.join(" "), variant.ident.span()),
         });
@@ -111,7 +111,7 @@ fn parse_label(attrs: &[syn::Attribute]) -> syn::Result<Option<LitStr>> {
 /// Builds the metadata constant used by generated reference pages.
 fn values_const(name: &Ident, variants: &[Variant]) -> TokenStream {
     let entries = variants.iter().map(|variant| {
-        let value = &variant.value;
+        let spelling = &variant.spelling;
         let label = match &variant.label {
             Some(label) => quote!(Some(#label)),
             None => quote!(None),
@@ -119,7 +119,7 @@ fn values_const(name: &Ident, variants: &[Variant]) -> TokenStream {
         let help = &variant.help;
         quote! {
             ::repo_tools::config::ValueMeta {
-                name: #value,
+                name: #spelling,
                 label: #label,
                 help: #help,
             }
@@ -167,11 +167,11 @@ fn value_enum_impl(name: &Ident, variants: &[Variant]) -> TokenStream {
 fn possible_body(variants: &[Variant]) -> TokenStream {
     let arms = variants.iter().map(|variant| {
         let ident = &variant.ident;
-        let value = &variant.value;
+        let spelling = &variant.spelling;
         let help = &variant.help;
         quote! {
             Self::#ident => Some(
-                ::repo_tools::config::clap::builder::PossibleValue::new(#value).help(#help)
+                ::repo_tools::config::clap::builder::PossibleValue::new(#spelling).help(#help)
             ),
         }
     });
@@ -200,7 +200,7 @@ fn display_impl(name: &Ident, variants: &[Variant]) -> TokenStream {
 fn display_body(variants: &[Variant]) -> TokenStream {
     let arms = value_arms(
         variants,
-        |ident, value| quote!(Self::#ident => f.write_str(#value),),
+        |variant_ident, spelling| quote!(Self::#variant_ident => f.write_str(#spelling),),
     );
 
     quote! {
@@ -218,7 +218,7 @@ fn from_str_impl(name: &Ident, variants: &[Variant]) -> TokenStream {
         impl ::std::str::FromStr for #name {
             type Err = ::std::string::String;
 
-            fn from_str(value: &str) -> ::std::result::Result<Self, Self::Err> {
+            fn from_str(spelling: &str) -> ::std::result::Result<Self, Self::Err> {
                 #body
             }
         }
@@ -227,15 +227,18 @@ fn from_str_impl(name: &Ident, variants: &[Variant]) -> TokenStream {
 
 /// Parses a spelling into its variant and lists the accepted ones on failure.
 fn from_str_body(variants: &[Variant]) -> TokenStream {
-    let arms = value_arms(variants, |ident, value| quote!(#value => Ok(Self::#ident),));
-    let values = variants.iter().map(|variant| &variant.value);
+    let arms = value_arms(
+        variants,
+        |variant_ident, spelling| quote!(#spelling => Ok(Self::#variant_ident),),
+    );
+    let values = variants.iter().map(|variant| &variant.spelling);
 
     quote! {
-        match value {
+        match spelling {
             #(#arms)*
             _ => ::std::result::Result::Err(::std::format!(
                 "unknown value '{}'; expected one of: {}",
-                value,
+                spelling,
                 [#(#values),*].join(", ")
             )),
         }
@@ -260,14 +263,14 @@ fn deserialize_impl(name: &Ident, variants: &[Variant]) -> TokenStream {
 
 /// Accepts only the kebab spellings and rejects everything else.
 fn deserialize_body(variants: &[Variant]) -> TokenStream {
-    let values = variants.iter().map(|variant| &variant.value);
+    let values = variants.iter().map(|variant| &variant.spelling);
 
     quote! {
-        let value = <::std::string::String as ::repo_tools::config::serde::Deserialize<'de>>::deserialize(deserializer)?;
+        let spelling = <::std::string::String as ::repo_tools::config::serde::Deserialize<'de>>::deserialize(deserializer)?;
 
-        <Self as ::std::str::FromStr>::from_str(&value).map_err(|_| {
+        <Self as ::std::str::FromStr>::from_str(&spelling).map_err(|_| {
             <D::Error as ::repo_tools::config::serde::de::Error>::unknown_variant(
-                &value,
+                &spelling,
                 &[#(#values),*],
             )
         })
@@ -281,7 +284,7 @@ fn value_arms(
 ) -> Vec<TokenStream> {
     variants
         .iter()
-        .map(|variant| body(&variant.ident, &variant.value))
+        .map(|variant| body(&variant.ident, &variant.spelling))
         .collect()
 }
 
