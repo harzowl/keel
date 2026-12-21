@@ -68,6 +68,7 @@ fn trace_init_names_daily_log_and_writes_selected_events() {
 
     assert!(log.contains("logging started"));
     assert!(log.contains("shared-log-line"));
+    assert!(!log.contains('\u{1b}'), "{log:?}");
 
     let trace = std::fs::read_to_string(&trace_path).expect("trace report");
 

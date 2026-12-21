@@ -2,6 +2,8 @@ use super::*;
 use crate::trace::writer::TraceWriter;
 
 use std::fs;
+use std::io;
+use std::sync::{Arc, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use tracing_subscriber::layer::SubscriberExt;
@@ -126,4 +128,55 @@ fn frame_timer_reports_only_after_first_frame() {
 
     assert!(timer.record().is_none());
     assert!(timer.record().is_some());
+}
+
+/// Shared byte buffer used to capture formatted console output.
+#[derive(Clone, Default)]
+struct ConsoleBuffer {
+    /// Captured output bytes.
+    bytes: Arc<Mutex<Vec<u8>>>,
+}
+
+/// Writer handle for one formatted console record.
+struct ConsoleWriter {
+    /// Captured output bytes.
+    bytes: Arc<Mutex<Vec<u8>>>,
+}
+
+impl<'a> tracing_subscriber::fmt::MakeWriter<'a> for ConsoleBuffer {
+    type Writer = ConsoleWriter;
+
+    fn make_writer(&'a self) -> Self::Writer {
+        ConsoleWriter {
+            bytes: Arc::clone(&self.bytes),
+        }
+    }
+}
+
+impl io::Write for ConsoleWriter {
+    fn write(&mut self, buffer: &[u8]) -> io::Result<usize> {
+        self.bytes.lock().expect("buffer").extend_from_slice(buffer);
+
+        Ok(buffer.len())
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        Ok(())
+    }
+}
+
+#[test]
+fn console_layer_emits_ansi_colors_by_default() {
+    let buffer = ConsoleBuffer::default();
+    let subscriber = tracing_subscriber::registry().with(console_layer(buffer.clone()));
+
+    tracing::subscriber::with_default(subscriber, || {
+        tracing::info!(target: "repo_tools::test", "colored console line");
+    });
+
+    let output = String::from_utf8(buffer.bytes.lock().expect("buffer").clone())
+        .expect("utf8 console output");
+
+    assert!(output.contains('\u{1b}'), "{output:?}");
+    assert!(output.contains("colored console line"), "{output:?}");
 }

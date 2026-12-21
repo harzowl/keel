@@ -1,5 +1,6 @@
 //! Shared console, daily-file and Chrome Trace Event Format runtime.
 //!
+//! Console output uses ANSI colors by default while daily log files stay plain.
 //! Log files are named `<program>-<UTC date>.log` and rotate when the UTC date
 //! changes. Trace reports use the same UTC date in their default file name and
 //! record timestamps in microseconds from report creation.
@@ -13,7 +14,7 @@ use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use tracing::Level;
 use tracing_subscriber::EnvFilter;
-use tracing_subscriber::Layer as _;
+use tracing_subscriber::Layer;
 use tracing_subscriber::layer::SubscriberExt;
 use tracing_subscriber::util::SubscriberInitExt;
 
@@ -136,7 +137,7 @@ pub struct TraceLogging {
     /// Directory receiving daily log files and default trace reports.
     pub log_dir: PathBuf,
 
-    /// Whether the console mirror is enabled in addition to the daily file.
+    /// Whether the colored console mirror is enabled in addition to the daily file.
     pub console: bool,
 
     /// Panic log target logged before the default hook runs.
@@ -235,16 +236,14 @@ impl TraceOptions {
             .unwrap_or_else(|_| EnvFilter::new(self.effective_filter()));
         let console_filter = EnvFilter::try_from_default_env()
             .unwrap_or_else(|_| EnvFilter::new(&self.logging.default_filter));
-        let console_layer = tracing_subscriber::fmt::layer()
-            .with_writer(io::stderr)
-            .with_ansi(false);
+        let console = console_layer(io::stderr);
 
         let trace_file = trace_report_path(self);
         let trace = open_trace_layer(self, trace_file.as_deref())?;
 
         install_panic_hook(&self.logging.panic_target);
 
-        let console_optional = self.logging.console.then_some(console_layer);
+        let console_optional = self.logging.console.then_some(console);
         let registry = tracing_subscriber::registry()
             .with(main_filter)
             .with(console_optional.with_filter(console_filter))
@@ -267,6 +266,17 @@ impl TraceOptions {
             trace_path: trace_file,
         })
     }
+}
+
+/// Builds the colored stderr console layer used by default.
+fn console_layer<S, W>(writer: W) -> impl Layer<S>
+where
+    S: tracing::Subscriber + for<'a> tracing_subscriber::registry::LookupSpan<'a>,
+    W: for<'writer> tracing_subscriber::fmt::MakeWriter<'writer> + Send + Sync + 'static,
+{
+    tracing_subscriber::fmt::layer()
+        .with_writer(writer)
+        .with_ansi(true)
 }
 
 /// Keeps the daily log writer and optional trace report alive until shutdown.
