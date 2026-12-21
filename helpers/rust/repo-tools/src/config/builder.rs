@@ -88,7 +88,7 @@ impl<S> Default for ConfigBuilder<S> {
 }
 
 impl<S> ConfigBuilder<S> {
-    /// Creates a builder that writes missing default files and uses process arguments.
+    /// Creates a builder that fills missing settings in the default config file and uses process arguments.
     #[must_use]
     pub fn new() -> Self {
         Self {
@@ -108,7 +108,7 @@ impl<S> ConfigBuilder<S> {
         self
     }
 
-    /// Enables or opts out of creating a missing default config file.
+    /// Enables or opts out of creating or filling the default config file.
     #[must_use]
     pub fn write_default_config(mut self, enabled: bool) -> Self {
         self.write_default_config = enabled;
