@@ -1,7 +1,10 @@
 //! Shared `xtask` runner for consumer repositories.
 
+use std::ffi::OsString;
 use std::path::Path;
 use std::process::ExitCode;
+
+use clap::{Command, arg};
 
 use crate::Config;
 
@@ -27,23 +30,55 @@ pub trait Project {
 /// plus the project's custom checks. Any other command name is dispatched to
 /// [`Project::command`].
 pub fn run<P: Project>(mut project: P) -> ExitCode {
-    let args: Vec<String> = std::env::args().skip(1).collect();
+    let matches = cli().get_matches();
 
-    match args.first().map(String::as_str) {
-        None | Some("check") => check(&project),
-        Some(name) => match project.command(name, &args[1..]) {
-            Some(Ok(())) => ExitCode::SUCCESS,
-            Some(Err(error)) => {
-                eprintln!("{error}");
+    match matches.subcommand() {
+        None | Some(("check", _)) => check(&project),
+        Some((name, submatches)) => {
+            let raw = submatches
+                .get_many::<OsString>("")
+                .into_iter()
+                .flatten()
+                .map(|argument| argument.to_string_lossy().into_owned())
+                .collect::<Vec<_>>();
+            let args = if raw.first().is_some_and(|first| first == name) {
+                &raw[1..]
+            } else {
+                &raw[..]
+            };
 
-                ExitCode::FAILURE
-            }
-            None => {
-                eprintln!("unknown command '{name}'");
+            dispatch(&mut project, name, args)
+        }
+    }
+}
 
-                ExitCode::FAILURE
-            }
-        },
+/// Builds the clap command line for the shared `xtask` runner.
+fn cli() -> Command {
+    Command::new("xtask")
+        .about("Repository checks and generated-reference commands")
+        .subcommand(Command::new("check").about("Run shared and repository-specific checks"))
+        .arg(
+            arg!([command] "Repository-specific command")
+                .num_args(0..)
+                .allow_hyphen_values(true),
+        )
+        .allow_external_subcommands(true)
+}
+
+/// Dispatches one repository-specific command to the project.
+fn dispatch<P: Project>(project: &mut P, name: &str, args: &[String]) -> ExitCode {
+    match project.command(name, args) {
+        Some(Ok(())) => ExitCode::SUCCESS,
+        Some(Err(error)) => {
+            eprintln!("{error}");
+
+            ExitCode::FAILURE
+        }
+        None => {
+            eprintln!("unknown command '{name}'");
+
+            ExitCode::FAILURE
+        }
     }
 }
 
