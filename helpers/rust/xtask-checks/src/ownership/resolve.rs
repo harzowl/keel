@@ -8,7 +8,7 @@ use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
 use context::{ResolveContext, Workspace};
-use messages::{construction_action, defining_crate_suffix, parameter_prefix};
+use messages::{construction_action, defining_crate_suffix};
 use types::unwrap_success;
 
 use super::{AssociatedDecl, Failure, FirstParam, FunctionDecl, Scanner, TypeDecl, TypeScope};
@@ -31,36 +31,38 @@ pub(super) enum SuccessKind<'a> {
     },
 }
 
-/// Resolves every collected signature and returns sorted failures.
-pub(super) fn check_workspace(scanner: Scanner, exempt_prefixes: &[PathBuf]) -> Vec<Failure> {
-    let workspace = Workspace::new(&scanner.types, &scanner.crates);
-    let mut failures = Vec::new();
+impl Scanner {
+    /// Resolves every collected signature and returns sorted failures.
+    pub(super) fn check_workspace(self, exempt_prefixes: &[PathBuf]) -> Vec<Failure> {
+        let workspace = Workspace::new(&self.types, &self.crates);
+        let mut failures = Vec::new();
 
-    for decl in &scanner.functions {
-        if !is_exempt(&decl.path, exempt_prefixes)
-            && let Some(failure) = check_free_function(decl, &workspace)
-        {
-            failures.push(failure);
+        for decl in &self.functions {
+            if !is_exempt(&decl.path, exempt_prefixes)
+                && let Some(failure) = check_free_function(decl, &workspace)
+            {
+                failures.push(failure);
+            }
         }
-    }
 
-    for decl in &scanner.associated {
-        if !is_exempt(&decl.path, exempt_prefixes)
-            && let Some(failure) = check_associated(decl, &workspace)
-        {
-            failures.push(failure);
+        for decl in &self.associated {
+            if !is_exempt(&decl.path, exempt_prefixes)
+                && let Some(failure) = check_associated(decl, &workspace)
+            {
+                failures.push(failure);
+            }
         }
+
+        failures.sort_by(|left, right| {
+            let path_order = left.path.cmp(&right.path);
+            let line_order = left.line.cmp(&right.line);
+            let message_order = left.message.cmp(&right.message);
+
+            path_order.then(line_order).then(message_order)
+        });
+
+        failures
     }
-
-    failures.sort_by(|left, right| {
-        let path_order = left.path.cmp(&right.path);
-        let line_order = left.line.cmp(&right.line);
-        let message_order = left.message.cmp(&right.message);
-
-        path_order.then(line_order).then(message_order)
-    });
-
-    failures
 }
 
 /// Returns whether a path falls under one reviewed exemption prefix.
@@ -131,7 +133,7 @@ fn receiver_message(
     success: Option<&SuccessKind<'_>>,
     workspace: &Workspace<'_>,
 ) -> Option<String> {
-    let prefix = parameter.map_or("", parameter_prefix);
+    let prefix = parameter.map_or("", |parameter| parameter.parameter_prefix());
     let cross = defining_crate_suffix(&decl.scope.crate_name, receiver);
 
     match success {

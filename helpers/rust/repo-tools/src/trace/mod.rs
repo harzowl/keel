@@ -177,6 +177,59 @@ impl TraceOptions {
             self.default_filter.clone()
         }
     }
+
+    /// Installs logging, the panic hook and the optional trace report.
+    ///
+    /// Keep the returned guards alive until shutdown so output flushes on drop.
+    pub fn init(&self) -> Result<TraceGuards, TraceError> {
+        validate_program_name(&self.program_name)?;
+
+        std::fs::create_dir_all(&self.log_dir)
+            .map_err(|source| TraceError::LogDirectory { source })?;
+
+        let date = utc_date();
+        let log_path = daily_log_path(&self.log_dir, &self.program_name, &date);
+        let daily = DailyLog::new(self.log_dir.clone(), self.program_name.clone());
+        let (writer, file_guard) = tracing_appender::non_blocking(daily);
+        let file_layer = tracing_subscriber::fmt::layer()
+            .with_writer(writer)
+            .with_ansi(false);
+        let main_filter = EnvFilter::try_from_default_env()
+            .unwrap_or_else(|_| EnvFilter::new(self.effective_filter()));
+        let console_filter = EnvFilter::try_from_default_env()
+            .unwrap_or_else(|_| EnvFilter::new(&self.default_filter));
+        let console_layer = tracing_subscriber::fmt::layer()
+            .with_writer(io::stderr)
+            .with_ansi(false);
+
+        let trace_file = trace_report_path(self);
+        let trace = open_trace_layer(self, trace_file.as_deref())?;
+
+        install_panic_hook(&self.panic_target);
+
+        let console_optional = self.console.then_some(console_layer);
+        let registry = tracing_subscriber::registry()
+            .with(main_filter)
+            .with(console_optional.with_filter(console_filter))
+            .with(file_layer)
+            .with(trace.layer);
+
+        registry.try_init().ok();
+
+        if let Some(path) = &trace_file {
+            TRACE_ENABLED.store(true, Ordering::Relaxed);
+            tracing::info!(file = %file_name(path), "writing trace report");
+        }
+
+        tracing::info!(log = %file_name(&log_path), "logging started");
+
+        Ok(TraceGuards {
+            _file: file_guard,
+            _trace: trace.guard,
+            log_path,
+            trace_path: trace_file,
+        })
+    }
 }
 
 /// Keeps the daily log writer and optional trace report alive until shutdown.
@@ -218,57 +271,6 @@ impl TraceGuards {
 #[must_use]
 pub fn enabled() -> bool {
     TRACE_ENABLED.load(Ordering::Relaxed)
-}
-
-/// Installs the panic hook, console and daily-file logging, and optional trace report.
-pub fn init(options: &TraceOptions) -> Result<TraceGuards, TraceError> {
-    validate_program_name(&options.program_name)?;
-
-    std::fs::create_dir_all(&options.log_dir)
-        .map_err(|source| TraceError::LogDirectory { source })?;
-
-    let date = utc_date();
-    let log_path = daily_log_path(&options.log_dir, &options.program_name, &date);
-    let daily = DailyLog::new(options.log_dir.clone(), options.program_name.clone());
-    let (writer, file_guard) = tracing_appender::non_blocking(daily);
-    let file_layer = tracing_subscriber::fmt::layer()
-        .with_writer(writer)
-        .with_ansi(false);
-    let main_filter = EnvFilter::try_from_default_env()
-        .unwrap_or_else(|_| EnvFilter::new(options.effective_filter()));
-    let console_filter = EnvFilter::try_from_default_env()
-        .unwrap_or_else(|_| EnvFilter::new(&options.default_filter));
-    let console_layer = tracing_subscriber::fmt::layer()
-        .with_writer(io::stderr)
-        .with_ansi(false);
-
-    let trace_file = trace_report_path(options);
-    let trace = open_trace_layer(options, trace_file.as_deref())?;
-
-    install_panic_hook(&options.panic_target);
-
-    let console_optional = options.console.then_some(console_layer);
-    let registry = tracing_subscriber::registry()
-        .with(main_filter)
-        .with(console_optional.with_filter(console_filter))
-        .with(file_layer)
-        .with(trace.layer);
-
-    registry.try_init().ok();
-
-    if let Some(path) = &trace_file {
-        TRACE_ENABLED.store(true, Ordering::Relaxed);
-        tracing::info!(file = %file_name(path), "writing trace report");
-    }
-
-    tracing::info!(log = %file_name(&log_path), "logging started");
-
-    Ok(TraceGuards {
-        _file: file_guard,
-        _trace: trace.guard,
-        log_path,
-        trace_path: trace_file,
-    })
 }
 
 /// Rejects a program name that could create a file outside the log directory.
@@ -319,7 +321,7 @@ fn open_trace_layer<S>(
 
     ensure_trace_parent(path)?;
 
-    let TraceSetup { layer, guard } = TraceLayer::open(
+    let TraceSetup { layer, guard } = TraceSetup::open(
         path,
         options.selection.clone(),
         options.target_groups.clone(),

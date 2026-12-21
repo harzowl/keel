@@ -5,9 +5,7 @@ use std::collections::HashSet;
 use super::super::{TypeDecl, TypeKey, TypeScope};
 use super::SuccessKind;
 use super::messages::render_type;
-use super::types::{
-    is_collection_path, is_rooted, record_local, strip_type_wrappers, unwrap_success,
-};
+use super::types::{is_collection_path, is_rooted, strip_type_wrappers, unwrap_success};
 
 /// Workspace-wide type index used during resolution.
 pub(super) struct Workspace<'a> {
@@ -355,7 +353,7 @@ impl<'a, 'b> ResolveContext<'a, 'b> {
         out: &mut Vec<&'a TypeDecl>,
     ) {
         if let Some(local) = self.resolve_type_path(path) {
-            record_local(local, seen, out);
+            local.record_local(seen, out);
 
             return;
         }

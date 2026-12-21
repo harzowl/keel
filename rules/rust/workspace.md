@@ -38,7 +38,7 @@ strip = "symbols"
 
 ## Workspace checks
 
-- The shared repository checks enforce the mechanical function ownership rules from `rules/rust/function-ownership.md` when `check_function_ownership` is enabled in `xtask.toml`; enable it with narrow reviewed `ownership_exempt_prefixes` during rollout instead of adding local scanners.
+- The shared repository checks enable the mechanical function ownership rules from `rules/rust/function-ownership.md` by default through `check_function_ownership`; use narrow reviewed `ownership_exempt_prefixes` or an explicit temporary baseline during rollout instead of adding local scanners.
 - The shared repository checks enforce the builder and explicit-default rules from [style](style.md#rust-style) by default (`check_builders = true`); use narrow reviewed `builder_exempt_prefixes` instead of disabling the check or adding local scanners.
 - Run the shared repository check from a root `xtask` crate when the workspace needs project-local checks, generated-reference checks or multiple source roots. Keep project-local API rules there and delegate shared source, documentation and scalability rules to `repo-kit-checks`.
 - Add `.cargo/config.toml` with an `xtask` alias for `cargo run --package xtask --` when the workspace uses an `xtask` runner.

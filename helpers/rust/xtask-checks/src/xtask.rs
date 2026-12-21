@@ -59,7 +59,7 @@ fn check<P: Project>(project: &P) -> ExitCode {
     };
     project.configure(&mut config);
 
-    let mut failures = crate::check(&config);
+    let mut failures = config.check();
     failures.extend(project.check(Path::new(".")));
 
     if failures.is_empty() {

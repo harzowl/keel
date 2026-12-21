@@ -1,7 +1,7 @@
 //! Shared trace runtime tests for naming, selection, output and guards.
 
 use repo_tools::trace::{
-    TraceError, TraceOptions, TraceSelection, TraceTargetGroup, current_utc_date, init,
+    TraceError, TraceOptions, TraceSelection, TraceTargetGroup, current_utc_date,
 };
 
 #[test]
@@ -32,7 +32,7 @@ fn trace_init_names_daily_log_and_writes_selected_events() {
 
     assert!(!log_dir.exists());
 
-    let guards = init(&options).expect("trace init");
+    let guards = options.init().expect("trace init");
 
     assert_eq!(
         guards
@@ -86,7 +86,7 @@ fn trace_init_rejects_program_names_with_path_separators() {
         .program_name("bad/name")
         .log_dir(root.path())
         .build();
-    let error = match init(&options) {
+    let error = match options.init() {
         Ok(_) => panic!("expected invalid program name error"),
         Err(error) => error,
     };

@@ -15,7 +15,7 @@ use proc_macro::TokenStream;
 pub fn derive(input: TokenStream) -> TokenStream {
     let input = syn::parse_macro_input!(input as syn::DeriveInput);
 
-    match model::parse(input).and_then(expand::expand) {
+    match model::Schema::parse(input).and_then(|schema| schema.expand()) {
         Ok(tokens) => tokens.into(),
         Err(error) => error.to_compile_error().into(),
     }

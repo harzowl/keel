@@ -7,13 +7,10 @@ use serde::Deserialize;
 
 /// Settings controlling a repository check run.
 ///
-/// Every field defaults to strict checking except the opt-in function
-/// ownership check, which starts disabled until a consumer enables it after
-/// reviewing path exemptions. Builder checks run by default and accept narrow
-/// path exemptions. Load a repository configuration from an
-/// `xtask.toml` file with [`Config::load`] or parse inline TOML with
-/// [`Config::from_toml`]; omitted keys keep their default value and unknown
-/// keys are rejected.
+/// Every field defaults to strict checking, including function ownership and
+/// builder checks. Load a repository configuration from an `xtask.toml` file
+/// with [`Config::load`] or parse inline TOML with [`Config::from_toml`];
+/// omitted keys keep their default value and unknown keys are rejected.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Config {
@@ -54,6 +51,9 @@ pub struct Config {
     pub check_layout_tables: bool,
 
     /// Whether crate-visible free function ownership rules are reported.
+    ///
+    /// Enabled by default; disabling it or adding `ownership_exempt_prefixes`
+    /// requires a narrow reviewed baseline.
     pub check_function_ownership: bool,
 
     /// Repository-relative path prefixes exempt from function ownership checks.
@@ -114,7 +114,7 @@ impl Default for Config {
             check_repeated_values: true,
             check_matches_guards: true,
             check_layout_tables: true,
-            check_function_ownership: false,
+            check_function_ownership: true,
             ownership_exempt_prefixes: Vec::new(),
             check_builders: true,
             builder_exempt_prefixes: Vec::new(),

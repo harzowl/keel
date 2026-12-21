@@ -8,10 +8,8 @@ mod ui;
 
 pub(crate) use attrs::docs_for;
 use attrs::{FieldConfig, parse_field_attr, parse_root_attr};
-use conflict::normalize_conflicts;
-use default::infer_default_text;
 pub(crate) use default::kebab_value;
-use option::{OptionShape, option_inner};
+use option::OptionShape;
 use syn::{Data, DeriveInput, Expr, Field as SynField, Fields, Ident, PathArguments, Type};
 pub(crate) use ui::{
     UiAttr, UiFormat, UiKind, UiRange, is_bool_type, is_numeric_type, validate_ui_type,
@@ -136,47 +134,49 @@ pub(crate) enum DefaultValue {
     },
 }
 
-/// Parses and validates the derive input, rejecting non-structs and unnamed fields.
-pub(crate) fn parse(input: DeriveInput) -> syn::Result<Schema> {
-    let name = input.ident;
-    let Data::Struct(data) = input.data else {
-        return Err(syn::Error::new_spanned(name, "settings must be a struct"));
-    };
-    let Fields::Named(fields) = data.fields else {
-        return Err(syn::Error::new_spanned(
+impl Schema {
+    /// Parses and validates the derive input, rejecting non-structs and unnamed fields.
+    pub(crate) fn parse(input: DeriveInput) -> syn::Result<Self> {
+        let name = input.ident;
+        let Data::Struct(data) = input.data else {
+            return Err(syn::Error::new_spanned(name, "settings must be a struct"));
+        };
+        let Fields::Named(fields) = data.fields else {
+            return Err(syn::Error::new_spanned(
+                name,
+                "settings must have named fields",
+            ));
+        };
+        let mut schema = Self {
             name,
-            "settings must have named fields",
-        ));
-    };
-    let mut schema = Schema {
-        name,
-        prefix: None,
-        file: None,
-        title: None,
-        app: None,
-        fields: Vec::new(),
-    };
+            prefix: None,
+            file: None,
+            title: None,
+            app: None,
+            fields: Vec::new(),
+        };
 
-    for attr in &input.attrs {
-        if attr.path().is_ident("config") {
-            attr.parse_nested_meta(|meta| parse_root_attr(&meta, &mut schema))?;
+        for attr in &input.attrs {
+            if attr.path().is_ident("config") {
+                attr.parse_nested_meta(|meta| parse_root_attr(&meta, &mut schema))?;
+            }
         }
+
+        for field in fields.named {
+            schema.fields.push(parse_field(field)?);
+        }
+
+        schema.normalize_conflicts()?;
+
+        if schema.prefix.is_some() && schema.file.is_none() {
+            return Err(syn::Error::new_spanned(
+                schema.name,
+                "root settings need #[config(file = \"...\")]",
+            ));
+        }
+
+        Ok(schema)
     }
-
-    for field in fields.named {
-        schema.fields.push(parse_field(field)?);
-    }
-
-    normalize_conflicts(&mut schema)?;
-
-    if schema.prefix.is_some() && schema.file.is_none() {
-        return Err(syn::Error::new_spanned(
-            schema.name,
-            "root settings need #[config(file = \"...\")]",
-        ));
-    }
-
-    Ok(schema)
 }
 
 /// Parses one named field.
@@ -338,11 +338,11 @@ fn field_kind(ty: &Type, ident: &Ident, config: &FieldConfig) -> syn::Result<Fie
         });
     }
 
-    let OptionShape { optional, inner } = option_inner(ty);
+    let OptionShape { optional, inner } = OptionShape::from_type(ty);
     let default_text = config
         .default_text
         .clone()
-        .or_else(|| infer_default_text(&config.default, &inner, config.value_enum));
+        .or_else(|| config.default.infer_text(&inner, config.value_enum));
 
     Ok(FieldKind::Leaf {
         optional,

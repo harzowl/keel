@@ -28,39 +28,44 @@ use crate::tokens::{
 };
 use modules::{collect_files, external_test_modules};
 
-/// Runs every configured repository check.
-pub(crate) fn run(config: &Config) -> Vec<String> {
-    let files = collect_files(&config.roots);
-    let test_files = external_test_modules(&files);
-    let mut check = Check::new(config, test_files);
+impl Config {
+    /// Runs every configured repository check against the configured roots.
+    ///
+    /// Returns formatted `path:line: message` entries after per-file,
+    /// cross-file and ownership checks complete.
+    pub fn check(&self) -> Vec<String> {
+        let files = collect_files(&self.roots);
+        let test_files = external_test_modules(&files);
+        let mut check = Check::new(self, test_files);
 
-    for path in &files {
-        check.file(path);
+        for path in &files {
+            check.file(path);
+        }
+
+        let shadows = std::mem::take(&mut check.shadows);
+
+        for failure in shadows.finish() {
+            check.fail(&failure.path, failure.line, failure.message);
+        }
+
+        for failure in check.repeated.finish() {
+            check.fail(&failure.path, failure.line, failure.message);
+        }
+
+        let ownership = std::mem::take(&mut check.ownership);
+
+        for failure in ownership.finish(&check.config.ownership_exempt_prefixes) {
+            check.fail(&failure.path, failure.line, failure.message);
+        }
+
+        let builders = std::mem::take(&mut check.builders);
+
+        for failure in builders.finish() {
+            check.fail(&failure.path, failure.line, failure.message);
+        }
+
+        check.failures
     }
-
-    let shadows = std::mem::take(&mut check.shadows);
-
-    for failure in shadows.finish() {
-        check.fail(&failure.path, failure.line, failure.message);
-    }
-
-    for failure in check.repeated.finish() {
-        check.fail(&failure.path, failure.line, failure.message);
-    }
-
-    let ownership = std::mem::take(&mut check.ownership);
-
-    for failure in ownership.finish(&check.config.ownership_exempt_prefixes) {
-        check.fail(&failure.path, failure.line, failure.message);
-    }
-
-    let builders = std::mem::take(&mut check.builders);
-
-    for failure in builders.finish() {
-        check.fail(&failure.path, failure.line, failure.message);
-    }
-
-    check.failures
 }
 
 /// Accumulated failures and duplicate windows for one repository scan.
@@ -172,7 +177,10 @@ impl<'a> Check<'a> {
         }
 
         if !self.test_support(path) {
-            for failure in docs::failures(&parsed) {
+            let mut checker = docs::Checker::new();
+            checker.scan(&parsed);
+
+            for failure in checker.finish() {
                 self.fail(path, failure.line, failure.message);
             }
         }
@@ -182,7 +190,10 @@ impl<'a> Check<'a> {
         self.duplicates(path, &text);
         self.parsed_rules(path, &parsed);
 
-        for failure in spacing::failures(&text) {
+        let mut spacing = spacing::StatementSpacing::new();
+        spacing.scan_lines(&text);
+
+        for failure in spacing.finish() {
             self.fail(path, failure.line, failure.message);
         }
     }
@@ -192,7 +203,10 @@ impl<'a> Check<'a> {
         let test_support = self.test_support(path);
 
         if self.config.check_api {
-            for violation in api::failures(parsed, test_support) {
+            let mut scanner = api::Scanner::new(test_support);
+            scanner.scan(parsed);
+
+            for violation in scanner.finish() {
                 self.fail(path, violation.line, violation.message);
             }
         }
@@ -203,12 +217,17 @@ impl<'a> Check<'a> {
                 .scalability_exempt_prefixes
                 .iter()
                 .any(|prefix| path.starts_with(prefix));
+        let mut scalability = scalability::Scanner::new();
+        scalability.scan(parsed, scalability_test_support);
 
-        for violation in scalability::failures(parsed, scalability_test_support) {
+        for violation in scalability.finish() {
             self.fail(path, violation.line, violation.message);
         }
 
-        for violation in consts::failures(parsed) {
+        let mut consts = consts::Scanner::new();
+        consts.scan(parsed);
+
+        for violation in consts.finish() {
             self.fail(path, violation.line, violation.message);
         }
 
@@ -231,7 +250,10 @@ impl<'a> Check<'a> {
 
     /// Requires blank lines around a statement-level `match` block.
     fn block_spacing(&mut self, path: &Path, file: &syn::File) {
-        for failure in spacing::statement_failures(file) {
+        let mut spacing = spacing::StatementSpacing::new();
+        spacing.scan_file(file);
+
+        for failure in spacing.finish() {
             self.fail(path, failure.line, failure.message);
         }
     }

@@ -13,27 +13,29 @@ pub(super) struct SetArguments {
     pub(super) pairs: Vec<String>,
 }
 
-/// Separates `--set` pairs from the arguments passed to clap.
-pub(super) fn split_set_args(args: Vec<OsString>) -> Result<SetArguments, ConfigError> {
-    let mut pairs = Vec::new();
-    let mut kept = Vec::new();
-    let mut iter = args.into_iter();
-    kept.push(iter.next().unwrap_or_else(|| OsString::from("app")));
+impl SetArguments {
+    /// Separates `--set` pairs from the arguments passed to clap.
+    pub(super) fn split(args: Vec<OsString>) -> Result<Self, ConfigError> {
+        let mut pairs = Vec::new();
+        let mut kept = Vec::new();
+        let mut iter = args.into_iter();
+        kept.push(iter.next().unwrap_or_else(|| OsString::from("app")));
 
-    while let Some(arg) = iter.next() {
-        if arg == "--set" {
-            pairs.push(
-                iter.next()
-                    .ok_or(ConfigError::SetMissingValue)?
-                    .to_string_lossy()
-                    .into_owned(),
-            );
-        } else if let Some(value) = arg.to_str().and_then(|arg| arg.strip_prefix("--set=")) {
-            pairs.push(value.to_string());
-        } else {
-            kept.push(arg);
+        while let Some(arg) = iter.next() {
+            if arg == "--set" {
+                pairs.push(
+                    iter.next()
+                        .ok_or(ConfigError::SetMissingValue)?
+                        .to_string_lossy()
+                        .into_owned(),
+                );
+            } else if let Some(value) = arg.to_str().and_then(|arg| arg.strip_prefix("--set=")) {
+                pairs.push(value.to_string());
+            } else {
+                kept.push(arg);
+            }
         }
-    }
 
-    Ok(SetArguments { kept, pairs })
+        Ok(Self { kept, pairs })
+    }
 }

@@ -20,8 +20,3 @@ pub mod xtask;
 mod tests;
 
 pub use config::Config;
-
-/// Runs the configured checks and returns formatted `path:line: message` failures.
-pub fn check(config: &Config) -> Vec<String> {
-    check::run(config)
-}

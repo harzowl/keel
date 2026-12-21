@@ -266,7 +266,7 @@ impl Scanner {
 
     /// Reports constructor inputs defaulted later with unwrap_or or map_or.
     fn deferred_defaults(&mut self, path: &Path, method: &ImplItemFn) {
-        for finding in deferred::failures(method) {
+        for finding in deferred::Finding::collect(method) {
             self.failures.push(Failure {
                 path: path.to_path_buf(),
                 line: finding.line,

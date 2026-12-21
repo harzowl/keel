@@ -17,41 +17,43 @@ struct SourceCheck {
     source: TokenStream,
 }
 
-/// OR-chains sources in precedence order and records the winning source.
-pub(super) fn leaf_resolve(leaf: &Leaf) -> TokenStream {
-    let ident = &leaf.ident;
-    let key = &leaf.key;
-    let secret = leaf.secret;
-    let mut tokens = vec![quote! {
-        let id = format!("{path}{}", #key);
-    }];
-    let mut sources = Vec::new();
+impl Leaf {
+    /// OR-chains sources in precedence order and records the winning source.
+    pub(super) fn resolve(&self) -> TokenStream {
+        let ident = &self.ident;
+        let key = &self.key;
+        let secret = self.secret;
+        let mut tokens = vec![quote! {
+            let id = format!("{path}{}", #key);
+        }];
+        let mut sources = Vec::new();
 
-    bindings(leaf, &mut tokens, &mut sources);
+        bindings(self, &mut tokens, &mut sources);
 
-    let source_expr = source_expression(source_checks(leaf));
+        let source_expr = source_expression(source_checks(self));
 
-    tokens.push(quote! {
-        let assignment_source = #source_expr;
-    });
+        tokens.push(quote! {
+            let assignment_source = #source_expr;
+        });
 
-    let value = sources
-        .into_iter()
-        .reduce(|left, right| quote!(#left.or(#right)))
-        .expect("every leaf has at least one source");
-    let value = resolved_value(leaf, &value);
+        let value = sources
+            .into_iter()
+            .reduce(|left, right| quote!(#left.or(#right)))
+            .expect("every leaf has at least one source");
+        let value = resolved_value(self, &value);
 
-    tokens.push(quote! {
-        let #ident = #value;
-        let audit_value = if #secret {
-            "[redacted]".to_owned()
-        } else {
-            format!("{:?}", #ident)
-        };
-        audit.record(id.clone(), audit_value, assignment_source, #secret);
-    });
+        tokens.push(quote! {
+            let #ident = #value;
+            let audit_value = if #secret {
+                "[redacted]".to_owned()
+            } else {
+                format!("{:?}", #ident)
+            };
+            audit.record(id.clone(), audit_value, assignment_source, #secret);
+        });
 
-    quote!(#(#tokens)*)
+        quote!(#(#tokens)*)
+    }
 }
 
 /// Pushes every source binding and its option token in precedence order.

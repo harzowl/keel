@@ -36,8 +36,6 @@ mod default_file;
 mod meta;
 mod paths;
 
-use args::split_set_args;
-
 #[cfg(test)]
 mod tests;
 
@@ -45,7 +43,7 @@ pub use audit::{AssignmentSource, ConfigAudit, SettingAssignment};
 pub use builder::{ConfigBuilder, Loaded, SettingsLoad};
 pub use default_file::{
     DefaultConfigWrite, DefaultDocument, default_document, insert_default_value,
-    render_default_config, write_default_config_file,
+    render_default_config,
 };
 pub use meta::{
     FieldMeta, SectionMeta, UiControl, UiFormat, UiOverride, UiRange, UiValue, ValueMeta,
@@ -184,7 +182,7 @@ pub fn apply_set_args(
     args: Vec<OsString>,
     targets: &[String],
 ) -> Result<Vec<OsString>, ConfigError> {
-    let args::SetArguments { mut kept, pairs } = split_set_args(args)?;
+    let args::SetArguments { mut kept, pairs } = args::SetArguments::split(args)?;
     let mut values = HashMap::new();
 
     for pair in pairs {
@@ -361,7 +359,7 @@ pub fn read_config_with_default<T: DefaultDocument + Default>(
 
     if text.is_none() && options.write_default_config {
         let defaults = default_document(&T::default());
-        let written = write_default_config_file(path, sections, &defaults)?;
+        let written = DefaultConfigWrite::write(path, sections, &defaults)?;
 
         audit.record_default_file(&written.path, written.created);
     }

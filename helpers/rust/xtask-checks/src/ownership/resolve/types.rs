@@ -72,13 +72,15 @@ pub(super) fn is_rooted(first: &str, crates: &HashSet<String>) -> bool {
     keyword || crates.contains(first)
 }
 
-/// Appends a local type once while preserving traversal order.
-pub(super) fn record_local<'a>(
-    local: &'a TypeDecl,
-    seen: &mut HashSet<TypeKey>,
-    out: &mut Vec<&'a TypeDecl>,
-) {
-    if seen.insert(local.key.clone()) {
-        out.push(local);
+impl TypeDecl {
+    /// Appends this local type once while preserving traversal order.
+    pub(super) fn record_local<'a>(
+        &'a self,
+        seen: &mut HashSet<TypeKey>,
+        out: &mut Vec<&'a TypeDecl>,
+    ) {
+        if seen.insert(self.key.clone()) {
+            out.push(self);
+        }
     }
 }

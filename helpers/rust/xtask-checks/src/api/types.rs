@@ -13,6 +13,25 @@ pub(super) enum ForbiddenShape {
 }
 
 impl ForbiddenShape {
+    /// Returns whether a type contains a forbidden tuple or fixed-size array shape.
+    pub(super) fn from_type(ty: &syn::Type) -> Option<Self> {
+        match ty {
+            Type::Array(_) => Some(Self::FixedArray),
+            Type::Tuple(tuple) if !tuple.elems.is_empty() => Some(Self::Tuple),
+            Type::Tuple(_) => None,
+            Type::Reference(reference) => Self::from_type(&reference.elem),
+            Type::Paren(paren) => Self::from_type(&paren.elem),
+            Type::Group(group) => Self::from_type(&group.elem),
+            Type::Ptr(pointer) => Self::from_type(&pointer.elem),
+            Type::Slice(slice) => Self::from_type(&slice.elem),
+            Type::Path(path) => path_forbidden(path),
+            Type::FnPtr(pointer) => fn_pointer_forbidden(pointer),
+            Type::TraitObject(object) => bounds_forbidden(&object.bounds),
+            Type::ImplTrait(implementation) => bounds_forbidden(&implementation.bounds),
+            _ => None,
+        }
+    }
+
     /// Returns the phrase used in violation messages.
     pub(super) fn phrase(self) -> &'static str {
         match self {
@@ -30,29 +49,10 @@ impl ForbiddenShape {
     }
 }
 
-/// Returns whether a type contains a forbidden tuple or fixed-size array shape.
-pub(super) fn forbidden_shape(ty: &syn::Type) -> Option<ForbiddenShape> {
-    match ty {
-        Type::Array(_) => Some(ForbiddenShape::FixedArray),
-        Type::Tuple(tuple) if !tuple.elems.is_empty() => Some(ForbiddenShape::Tuple),
-        Type::Tuple(_) => None,
-        Type::Reference(reference) => forbidden_shape(&reference.elem),
-        Type::Paren(paren) => forbidden_shape(&paren.elem),
-        Type::Group(group) => forbidden_shape(&group.elem),
-        Type::Ptr(pointer) => forbidden_shape(&pointer.elem),
-        Type::Slice(slice) => forbidden_shape(&slice.elem),
-        Type::Path(path) => path_forbidden(path),
-        Type::FnPtr(pointer) => fn_pointer_forbidden(pointer),
-        Type::TraitObject(object) => bounds_forbidden(&object.bounds),
-        Type::ImplTrait(implementation) => bounds_forbidden(&implementation.bounds),
-        _ => None,
-    }
-}
-
 /// Returns whether a qualified path or its generic arguments contain a forbidden shape.
 fn path_forbidden(path_type: &syn::TypePath) -> Option<ForbiddenShape> {
     if let Some(qself) = &path_type.qself
-        && let Some(shape) = forbidden_shape(&qself.ty)
+        && let Some(shape) = ForbiddenShape::from_type(&qself.ty)
     {
         return Some(shape);
     }
@@ -81,8 +81,8 @@ fn segments_forbidden(path: &syn::Path) -> Option<ForbiddenShape> {
 fn angle_forbidden(arguments: &syn::AngleBracketedGenericArguments) -> Option<ForbiddenShape> {
     for argument in &arguments.args {
         let shape = match argument {
-            GenericArgument::Type(ty) => forbidden_shape(ty),
-            GenericArgument::AssocType(associated) => forbidden_shape(&associated.ty)
+            GenericArgument::Type(ty) => ForbiddenShape::from_type(ty),
+            GenericArgument::AssocType(associated) => ForbiddenShape::from_type(&associated.ty)
                 .or_else(|| associated.generics.as_ref().and_then(angle_forbidden)),
             GenericArgument::AssocConst(associated) => {
                 associated.generics.as_ref().and_then(angle_forbidden)
@@ -104,7 +104,7 @@ fn parenthesized_forbidden(
     arguments: &syn::ParenthesizedGenericArguments,
 ) -> Option<ForbiddenShape> {
     for input in &arguments.inputs {
-        if let Some(shape) = forbidden_shape(&input.ty) {
+        if let Some(shape) = ForbiddenShape::from_type(&input.ty) {
             return Some(shape);
         }
     }
@@ -115,7 +115,7 @@ fn parenthesized_forbidden(
 /// Returns whether a function pointer signature contains a forbidden shape.
 fn fn_pointer_forbidden(pointer: &syn::TypeFnPtr) -> Option<ForbiddenShape> {
     for input in &pointer.inputs {
-        if let Some(shape) = forbidden_shape(&input.ty) {
+        if let Some(shape) = ForbiddenShape::from_type(&input.ty) {
             return Some(shape);
         }
     }
@@ -127,7 +127,7 @@ fn fn_pointer_forbidden(pointer: &syn::TypeFnPtr) -> Option<ForbiddenShape> {
 fn return_forbidden(output: &ReturnType) -> Option<ForbiddenShape> {
     match output {
         ReturnType::Default => None,
-        ReturnType::Type(_, ty) => forbidden_shape(ty),
+        ReturnType::Type(_, ty) => ForbiddenShape::from_type(ty),
     }
 }
 

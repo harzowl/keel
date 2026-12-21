@@ -10,26 +10,31 @@ use syn::visit::Visit;
 
 use crate::api::Violation;
 
-/// Checks one parsed source file outside test support.
-pub(crate) fn failures(file: &syn::File, test_support: bool) -> Vec<Violation> {
-    if test_support {
-        return Vec::new();
-    }
-
-    let mut scanner = Scanner::default();
-    scanner.visit_file(file);
-
-    scanner.violations
-}
-
 /// Collects scalability violations during an AST walk.
 #[derive(Default)]
-struct Scanner {
+pub(crate) struct Scanner {
     /// Violations found so far.
     violations: Vec<Violation>,
 }
 
 impl Scanner {
+    /// Builds an empty scalability scanner.
+    pub(crate) fn new() -> Self {
+        Self::default()
+    }
+
+    /// Checks one parsed source file unless it is test support.
+    pub(crate) fn scan(&mut self, file: &syn::File, test_support: bool) {
+        if !test_support {
+            self.visit_file(file);
+        }
+    }
+
+    /// Returns the scalability violations collected by this scanner.
+    pub(crate) fn finish(self) -> Vec<Violation> {
+        self.violations
+    }
+
     /// Records one violation at a source span.
     fn report(&mut self, span: proc_macro2::Span, message: impl Into<String>) {
         self.violations.push(Violation {

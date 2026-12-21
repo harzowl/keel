@@ -6,7 +6,7 @@ use syn::ReturnType;
 use syn::spanned::Spanned;
 
 use crate::tokens::has_test_attribute;
-use types::forbidden_shape;
+use types::ForbiddenShape;
 
 /// One API rule violation with its source line.
 pub(crate) struct Violation {
@@ -17,12 +17,33 @@ pub(crate) struct Violation {
     pub(crate) message: String,
 }
 
-/// Checks every item for array fields, generic names and numbered fields.
-pub(crate) fn failures(file: &syn::File, test_support: bool) -> Vec<Violation> {
-    let mut violations = Vec::new();
-    visit_items(&file.items, test_support, &mut violations);
+/// Accumulates API violations for one parsed source file.
+pub(crate) struct Scanner {
+    /// Violations found so far.
+    violations: Vec<Violation>,
 
-    violations
+    /// Whether test-support paths skip shape and naming boundaries.
+    test_support: bool,
+}
+
+impl Scanner {
+    /// Builds a scanner with the test-support policy for one file.
+    pub(crate) fn new(test_support: bool) -> Self {
+        Self {
+            violations: Vec::new(),
+            test_support,
+        }
+    }
+
+    /// Checks every item for array fields, generic names and numbered fields.
+    pub(crate) fn scan(&mut self, file: &syn::File) {
+        visit_items(&file.items, self.test_support, &mut self.violations);
+    }
+
+    /// Returns the API violations collected by this scanner.
+    pub(crate) fn finish(self) -> Vec<Violation> {
+        self.violations
+    }
 }
 
 /// Walks module items in source order.
@@ -168,7 +189,7 @@ fn check_signature(sig: &syn::Signature, test_support: bool, violations: &mut Ve
     }
 
     if let ReturnType::Type(_, ty) = &sig.output
-        && let Some(shape) = forbidden_shape(ty)
+        && let Some(shape) = ForbiddenShape::from_type(ty)
     {
         violations.push(Violation {
             line: ty.span().start().line,
@@ -190,7 +211,7 @@ fn check_argument(function: &str, input: &syn::FnArg, violations: &mut Vec<Viola
 
 /// Checks one typed function parameter for a forbidden shape.
 fn check_typed_argument(function: &str, argument: &syn::PatType, violations: &mut Vec<Violation>) {
-    let Some(shape) = forbidden_shape(&argument.ty) else {
+    let Some(shape) = ForbiddenShape::from_type(&argument.ty) else {
         return;
     };
     let subject = match argument_name(&argument.pat) {
@@ -208,7 +229,7 @@ fn check_receiver(function: &str, receiver: &syn::Receiver, violations: &mut Vec
     let syn::ReceiverKind::Typed(_, ty) = &receiver.kind else {
         return;
     };
-    let Some(shape) = forbidden_shape(ty) else {
+    let Some(shape) = ForbiddenShape::from_type(ty) else {
         return;
     };
     violations.push(Violation {
@@ -296,7 +317,7 @@ fn check_type_alias(
         return;
     }
 
-    let Some(shape) = forbidden_shape(ty) else {
+    let Some(shape) = ForbiddenShape::from_type(ty) else {
         return;
     };
 
@@ -336,7 +357,7 @@ fn check_field(
     violations: &mut Vec<Violation>,
 ) {
     let Some(ident) = ident else {
-        if !test_support && let Some(shape) = forbidden_shape(ty) {
+        if !test_support && let Some(shape) = ForbiddenShape::from_type(ty) {
             violations.push(Violation {
                 line: span.start().line,
                 message: format!(
@@ -362,7 +383,7 @@ fn check_field(
         return;
     }
 
-    if let Some(shape) = forbidden_shape(ty) {
+    if let Some(shape) = ForbiddenShape::from_type(ty) {
         violations.push(Violation {
             line: span.start().line,
             message: format!(

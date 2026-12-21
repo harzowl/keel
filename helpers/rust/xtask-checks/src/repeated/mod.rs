@@ -13,7 +13,7 @@ use crate::tokens::has_test_attribute;
 mod event;
 mod value;
 
-use event::{Event, EventKind, Failure, FieldValue, distinct_files, first_event};
+use event::{Event, EventKind, Failure, FieldValue, distinct_files};
 use value::{constant_value, is_ignored_type, is_test_path, normalized_path};
 
 /// Accumulates repeated-value events across production files.
@@ -81,7 +81,7 @@ impl Scanner {
         let mut suppressed_targets = BTreeSet::new();
 
         for group in groups.values() {
-            let Some(first) = first_event(group) else {
+            let Some(first) = Event::first(group) else {
                 continue;
             };
 
@@ -92,7 +92,7 @@ impl Scanner {
         }
 
         for group in groups.values() {
-            let Some(first) = first_event(group) else {
+            let Some(first) = Event::first(group) else {
                 continue;
             };
 

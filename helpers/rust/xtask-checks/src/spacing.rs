@@ -16,63 +16,69 @@ fn spacing_failure(line: usize, message: &'static str) -> SpacingFailure {
     SpacingFailure { line, message }
 }
 
-/// Returns line numbers and messages for spacing failures.
-pub(crate) fn failures(text: &str) -> Vec<SpacingFailure> {
-    let lines: Vec<&str> = text.lines().collect();
-    let mut failures = Vec::new();
-
-    for (index, line) in lines.iter().enumerate() {
-        let Some(previous) = index.checked_sub(1).and_then(|i| lines.get(i)) else {
-            continue;
-        };
-        let trimmed = line.trim_start();
-        let previous_trimmed = previous.trim_end();
-
-        if trimmed.starts_with("///") || trimmed.starts_with("#[") {
-            let opened_here = previous_trimmed.ends_with('{')
-                || previous_trimmed.ends_with('(')
-                || previous_trimmed.ends_with('[');
-            let same_block = previous.trim().is_empty()
-                || previous.trim_start().starts_with("///")
-                || previous.trim_start().starts_with("//!")
-                || previous.trim_start().starts_with("#[")
-                || previous.trim_start().starts_with("#![")
-                || opened_here;
-
-            if !same_block {
-                failures.push(spacing_failure(
-                    index + 1,
-                    "put a blank line before this doc comment or attribute",
-                ));
-            }
-        } else if trimmed.starts_with("//")
-            && !trimmed.starts_with("//!")
-            && (previous_trimmed.ends_with(';') || previous_trimmed.ends_with('}'))
-        {
-            failures.push(spacing_failure(
-                index + 1,
-                "put a blank line before this comment",
-            ));
-        }
-    }
-
-    failures
-}
-
-/// Collects statement-spacing failures for one file.
-struct StatementSpacing {
-    /// Failures recorded while walking statements.
+/// Collects comment and statement-spacing failures for one file.
+pub(crate) struct StatementSpacing {
+    /// Failures recorded while walking lines or statements.
     failures: Vec<SpacingFailure>,
 }
 
-/// Reports statement-level blocks that lack a blank line before or after them.
-pub(crate) fn statement_failures(file: &syn::File) -> Vec<SpacingFailure> {
-    let mut visitor = StatementSpacing {
-        failures: Vec::new(),
-    };
-    syn::visit::Visit::visit_file(&mut visitor, file);
+impl StatementSpacing {
+    /// Builds an empty spacing scanner.
+    pub(crate) fn new() -> Self {
+        Self {
+            failures: Vec::new(),
+        }
+    }
 
-    visitor.failures
+    /// Records line-level spacing failures for doc comments and attributes.
+    pub(crate) fn scan_lines(&mut self, text: &str) {
+        let lines: Vec<&str> = text.lines().collect();
+
+        for (index, line) in lines.iter().enumerate() {
+            let Some(previous) = index.checked_sub(1).and_then(|i| lines.get(i)) else {
+                continue;
+            };
+            let trimmed = line.trim_start();
+            let previous_trimmed = previous.trim_end();
+
+            if trimmed.starts_with("///") || trimmed.starts_with("#[") {
+                let opened_here = previous_trimmed.ends_with('{')
+                    || previous_trimmed.ends_with('(')
+                    || previous_trimmed.ends_with('[');
+                let same_block = previous.trim().is_empty()
+                    || previous.trim_start().starts_with("///")
+                    || previous.trim_start().starts_with("//!")
+                    || previous.trim_start().starts_with("#[")
+                    || previous.trim_start().starts_with("#![")
+                    || opened_here;
+
+                if !same_block {
+                    self.failures.push(spacing_failure(
+                        index + 1,
+                        "put a blank line before this doc comment or attribute",
+                    ));
+                }
+            } else if trimmed.starts_with("//")
+                && !trimmed.starts_with("//!")
+                && (previous_trimmed.ends_with(';') || previous_trimmed.ends_with('}'))
+            {
+                self.failures.push(spacing_failure(
+                    index + 1,
+                    "put a blank line before this comment",
+                ));
+            }
+        }
+    }
+
+    /// Reports statement-level blocks that lack a blank line before or after them.
+    pub(crate) fn scan_file(&mut self, file: &syn::File) {
+        syn::visit::Visit::visit_file(self, file);
+    }
+
+    /// Returns the line-level spacing findings collected by this scanner.
+    pub(crate) fn finish(self) -> Vec<SpacingFailure> {
+        self.failures
+    }
 }
 
 impl<'ast> syn::visit::Visit<'ast> for StatementSpacing {

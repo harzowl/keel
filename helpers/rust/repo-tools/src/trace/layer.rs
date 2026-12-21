@@ -60,21 +60,21 @@ pub(super) struct TraceLayer<S> {
     _subscriber: PhantomData<fn() -> S>,
 }
 
-impl<S> TraceLayer<S> {
-    /// Opens the trace report file and creates its flush guard.
+impl<S> TraceSetup<S> {
+    /// Opens the trace report file and creates its layer and flush guard.
     pub(super) fn open(
         path: &Path,
         selection: TraceSelection,
         groups: Vec<TraceTargetGroup>,
-    ) -> io::Result<TraceSetup<S>> {
+    ) -> io::Result<Self> {
         let file = File::create(path)?;
         let writer = Arc::new(Mutex::new(TraceWriter::new(BufWriter::new(file))));
         let guard = TraceGuard {
             writer: Arc::clone(&writer),
         };
 
-        Ok(TraceSetup {
-            layer: Self {
+        Ok(Self {
+            layer: TraceLayer {
                 writer,
                 selection,
                 groups,
@@ -85,7 +85,9 @@ impl<S> TraceLayer<S> {
             guard,
         })
     }
+}
 
+impl<S> TraceLayer<S> {
     /// Returns microseconds since report creation.
     fn timestamp(&self) -> f64 {
         self.start.elapsed().as_nanos() as f64 / 1000.0

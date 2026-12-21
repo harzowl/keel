@@ -17,21 +17,23 @@ pub(super) struct Finding {
     pub(super) message: String,
 }
 
-/// Reports constructor inputs defaulted later in one method body.
-pub(super) fn failures(method: &ImplItemFn) -> Vec<Finding> {
-    let inputs = input_names(&method.sig.inputs);
+impl Finding {
+    /// Reports constructor inputs defaulted later in one method body.
+    pub(super) fn collect(method: &ImplItemFn) -> Vec<Finding> {
+        let inputs = input_names(&method.sig.inputs);
 
-    if inputs.is_empty() {
-        return Vec::new();
+        if inputs.is_empty() {
+            return Vec::new();
+        }
+
+        let mut visitor = DeferredVisitor {
+            inputs: &inputs,
+            findings: Vec::new(),
+        };
+        visitor.visit_block(&method.block);
+
+        visitor.findings
     }
-
-    let mut visitor = DeferredVisitor {
-        inputs: &inputs,
-        findings: Vec::new(),
-    };
-    visitor.visit_block(&method.block);
-
-    visitor.findings
 }
 
 /// Finds direct unwrap_or and map_or calls on constructor inputs.
