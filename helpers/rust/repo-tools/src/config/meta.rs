@@ -153,6 +153,9 @@ pub struct FieldBehavior {
     /// Whether the dedicated flag may appear without a value.
     pub implicit: bool,
 
+    /// Whether the dedicated flag is a bare boolean switch without a value.
+    pub switch: bool,
+
     /// Field keys in the same section that cannot be enabled at the same time.
     pub conflicts: &'static [&'static str],
 }

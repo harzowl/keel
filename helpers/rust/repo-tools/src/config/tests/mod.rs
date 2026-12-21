@@ -36,6 +36,7 @@ fn paths_section_fixture() -> [SectionMeta; 1] {
                 config: true,
                 required: false,
                 implicit: false,
+                switch: false,
                 conflicts: &[],
             },
             documentation: FieldDocumentation {

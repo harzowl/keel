@@ -1,7 +1,7 @@
 //! Generate one leaf setting.
 
 use proc_macro2::TokenStream;
-use quote::quote;
+use quote::{ToTokens, quote};
 use syn::{Expr, Ident, LitChar, LitStr};
 
 mod audit;
@@ -13,7 +13,7 @@ use facts::{Leaf, LeafCli, LeafCore, LeafFallback, LeafFlags, LeafUi};
 use meta::parser;
 
 use super::FieldPart;
-use crate::model::{DefaultValue, Field, FieldKind};
+use crate::model::{DefaultValue, Field, FieldKind, is_bool_type};
 
 impl Leaf {
     /// Reads the leaf facts from a parsed field.
@@ -56,6 +56,7 @@ impl Leaf {
                 optional: *optional,
                 required: *required,
                 value_enum: *value_enum,
+                boolean: is_bool_type(&inner.to_token_stream().to_string()),
                 secret: field.attrs.secret,
                 conflicts: field.attrs.conflicts.clone(),
             },
@@ -146,9 +147,7 @@ fn leaf_arg(leaf: &Leaf) -> TokenStream {
 fn visible_arg(leaf: &Leaf) -> TokenStream {
     let key = &leaf.core.key;
     let long = leaf.cli.long.as_ref().expect("cli implies a long option");
-    let value_name = value_name(&leaf.core.key);
     let help = LitStr::new(&leaf.help_text(), leaf.core.ident.span());
-    let parser = parser(&leaf.core.inner, leaf.flags.value_enum);
     let short = short_assign(leaf.cli.short);
     let env = leaf.cli.env.as_ref().map(|env| {
         quote! {
@@ -157,17 +156,31 @@ fn visible_arg(leaf: &Leaf) -> TokenStream {
                 .hide_env_values(true);
         }
     });
-    let implicit = leaf.fallback.implicit.as_ref().map(implicit_arg);
-
-    quote! {
+    let base = quote! {
         let id = format!("{path}{}", #key);
         let mut arg = ::repo_tools::config::clap::Arg::new(
             ::repo_tools::config::clap::builder::Str::from(id),
         )
             .long(#long)
-            .value_name(#value_name)
-            .help(#help)
-            .value_parser(#parser);
+            .help(#help);
+    };
+    let value = if leaf.flags.boolean {
+        quote!(arg = arg.action(::repo_tools::config::clap::ArgAction::SetTrue);)
+    } else {
+        let value_name = value_name(&leaf.core.key);
+        let parser = parser(&leaf.core.inner, leaf.flags.value_enum);
+
+        quote!(arg = arg.value_name(#value_name).value_parser(#parser);)
+    };
+    let implicit = if leaf.flags.boolean {
+        None
+    } else {
+        leaf.fallback.implicit.as_ref().map(implicit_arg)
+    };
+
+    quote! {
+        #base
+        #value
         #short
         #env
         #implicit
@@ -252,8 +265,19 @@ fn set_source(leaf: &Leaf) -> SourceTokens {
 /// Builds the dedicated-option binding and its conflict check.
 fn cli_source(leaf: &Leaf) -> CliSource {
     let inner = &leaf.core.inner;
-    let binding = quote! {
-        let cli = matches.get_one::<#inner>(&id).cloned();
+    let binding = if leaf.flags.boolean {
+        quote! {
+            let cli = matches
+                .value_source(&id)
+                .filter(|source| {
+                    *source != ::repo_tools::config::clap::parser::ValueSource::DefaultValue
+                })
+                .map(|_| matches.get_flag(&id));
+        }
+    } else {
+        quote! {
+            let cli = matches.get_one::<#inner>(&id).cloned();
+        }
     };
 
     if !leaf.flags.config {
