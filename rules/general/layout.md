@@ -10,8 +10,8 @@ Test directories follow the same domain grouping as the code they test. Do not s
 - Four or more sibling files sharing a numbered stem (`<stem>_<number>.<ext>`) are split by domain or covered by an explicit reviewed exemption.
 - New tests live under the directory matching their production domain instead of accumulating as unrelated files in one flat test folder.
 - Parent `mod.rs` files keep public exports and module paths stable after a move; files move with history where practical.
-- Every exemption in `directory_layout.toml` names a chronological collection, fixture/data set or generated output and has a reviewable reason.
+- Every directory layout exemption in `xtask.toml` names a chronological collection, fixture/data set or generated output and has a reviewable reason.
 
 ## Enforcement
 
-`helpers/python/directory_layout.py` warns when a directory exceeds the direct source-file budget, fails on numbered sibling chunks, and honors configured exemptions. Consumers enable it with a `directory_layout.toml` configuration and run it from their repository check command.
+The shared xtask check warns when a directory exceeds the direct source-file budget, fails on numbered sibling chunks, and honors configured exemptions. Sane defaults live in repo-kit; override `directory_layout_budget`, `directory_layout_extensions`, `directory_layout_exempt_prefixes` or `check_directory_layout` in `xtask.toml` only when a repository needs different values.
