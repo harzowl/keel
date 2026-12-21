@@ -15,13 +15,20 @@ fn trace_init_names_daily_log_and_writes_selected_events() {
         record_frame: true,
         groups: vec!["cpu".to_owned()],
     };
-    let options = TraceOptions::new("demoapp", &log_dir)
-        .with_console(false)
-        .with_default_filter("info")
-        .with_trace_filter("trace")
-        .with_trace_output(&trace_path)
-        .with_target_group(TraceTargetGroup::new("cpu", ["app::cpu"]))
-        .with_selection(selection);
+    let target_group = TraceTargetGroup::builder()
+        .name("cpu")
+        .targets(vec!["app::cpu".to_owned()])
+        .build();
+    let options = TraceOptions::builder()
+        .program_name("demoapp")
+        .log_dir(log_dir.clone())
+        .console(false)
+        .default_filter("info")
+        .trace_filter("trace")
+        .trace_output(trace_path.clone())
+        .target_groups(vec![target_group])
+        .selection(selection)
+        .build();
 
     assert!(!log_dir.exists());
 
@@ -75,7 +82,11 @@ fn trace_init_names_daily_log_and_writes_selected_events() {
 #[test]
 fn trace_init_rejects_program_names_with_path_separators() {
     let root = tempfile::tempdir().expect("tempdir");
-    let error = match init(&TraceOptions::new("bad/name", root.path())) {
+    let options = TraceOptions::builder()
+        .program_name("bad/name")
+        .log_dir(root.path())
+        .build();
+    let error = match init(&options) {
         Ok(_) => panic!("expected invalid program name error"),
         Err(error) => error,
     };

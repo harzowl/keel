@@ -9,7 +9,8 @@ use serde::Deserialize;
 ///
 /// Every field defaults to strict checking except the opt-in function
 /// ownership check, which starts disabled until a consumer enables it after
-/// reviewing path exemptions. Load a repository configuration from an
+/// reviewing path exemptions. Builder checks run by default and accept narrow
+/// path exemptions. Load a repository configuration from an
 /// `xtask.toml` file with [`Config::load`] or parse inline TOML with
 /// [`Config::from_toml`]; omitted keys keep their default value and unknown
 /// keys are rejected.
@@ -57,6 +58,12 @@ pub struct Config {
 
     /// Repository-relative path prefixes exempt from function ownership checks.
     pub ownership_exempt_prefixes: Vec<PathBuf>,
+
+    /// Whether public library constructors use bon builders and explicit defaults.
+    pub check_builders: bool,
+
+    /// Repository-relative path prefixes exempt from builder checks.
+    pub builder_exempt_prefixes: Vec<PathBuf>,
 
     /// Occurrences that trigger a repeated-value finding at the default file threshold.
     pub repeated_value_min_occurrences: usize,
@@ -109,6 +116,8 @@ impl Default for Config {
             check_layout_tables: true,
             check_function_ownership: false,
             ownership_exempt_prefixes: Vec::new(),
+            check_builders: true,
+            builder_exempt_prefixes: Vec::new(),
             repeated_value_min_occurrences: 4,
             repeated_value_min_files: 2,
             repeated_value_cross_file_occurrences: 3,

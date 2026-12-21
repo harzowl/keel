@@ -44,16 +44,24 @@ let loaded = Settings::builder()
     .write_default_config(true)
     .assign("ui.seen_welcome", "true")
     .trace_with(|settings| {
-        TraceOptions::new("app", settings.paths.data_dir.join("logs"))
-            .with_default_filter("info")
-            .with_trace_filter("debug")
-            .with_target_group(TraceTargetGroup::new("cpu", ["app::cpu"]))
-            .with_selection(TraceSelection {
+        TraceOptions::builder()
+            .program_name("app")
+            .log_dir(settings.paths.data_dir.join("logs"))
+            .default_filter("info")
+            .trace_filter("debug")
+            .target_groups(vec![
+                TraceTargetGroup::builder()
+                    .name("cpu")
+                    .targets(vec!["app::cpu".to_owned()])
+                    .build(),
+            ])
+            .selection(TraceSelection {
                 enabled: true,
                 record_all: false,
                 record_frame: true,
                 groups: vec!["cpu".to_owned()],
             })
+            .build()
     })
     .load()?;
 

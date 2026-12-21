@@ -1,8 +1,25 @@
 # Encapsulation
 
-## Service defaults belong behind a builder
+## Public construction and defaults use a builder
 
-Bounded services, workers and queues expose a builder as their public construction API. Required inputs are enforced at compile time. Optional tuning comes from an owning policy type whose `Default` holds the service's defaults. Callers set only deliberate overrides and never import or repeat the owner's default constants. Raw constructors that accept tuning parameters stay private or crate-private.
+Public library construction with two or more inputs exposes a builder as its public API instead of positional constructors and hand-written consuming-`self` chains. Required inputs stay required and are enforced at compile time. Optional tuning comes from an owning policy type whose `Default` holds the owner's defaults. Callers set only deliberate overrides and never import or repeat the owner's default constants. Raw constructors that accept tuning parameters stay private or crate-private.
+
+Bounded services, workers and queues follow the same construction rule.
+
+### What makes a default good
+
+A builder input may have a default only when the default is all of the following:
+
+- **Safe and bounded by default:** omission must not enable recurring work, callbacks on every tick or event, background threads, retries, subscriptions, I/O or other unbounded side effects. Bounded one-time initialization expected as part of construction may stay on.
+- **Useful minimum:** the built value must be valid and usable without more configuration. Do not default essential behavior off so that a normal construction silently does nothing.
+- **Intent-aligned:** the default must be what the domain normally means when the caller has no reason to choose. If the caller must decide from context, the input is required, not defaulted.
+- **Owner-defined and single-sourced:** the value comes from the owning type's `Default`, policy type or an explicit owner expression. Do not rely on accidental `Default::default()` values such as `0`, `false` or an empty string, and do not duplicate the default in the constructor body.
+- **Explicit and tested:** the builder documentation states what omission does, and a test covers construction without that setter.
+- **Migration-stable unless intentionally corrected:** normal migration preserves the old effective default. If an old default violates these criteria, correct it in the same change, document the behavior change and update the tests rather than carrying a bad default forward.
+
+For example, a script task may default one bounded creation run on while keeping per-tick and per-event execution off: `on_create = true`, `on_update = false`, `on_event = false`. The first makes the built value useful; the others keep recurring work opt-in.
+
+Whether a default is bounded, useful, intent-aligned and owned by the right type is review policy. Mechanical checks enforce only the parts a scanner can prove; the language rule names the enforced conditions and the check.
 
 ## Service lifecycle and APIs
 

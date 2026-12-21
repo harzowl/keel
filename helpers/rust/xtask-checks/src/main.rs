@@ -74,6 +74,14 @@ struct CheckArgs {
     #[arg(long = "function-ownership-exempt")]
     function_ownership_exempt: Vec<PathBuf>,
 
+    /// Disable bon builder and explicit-default checks.
+    #[arg(long)]
+    no_builders: bool,
+
+    /// Repository-relative path prefix exempt from builder checks; repeatable.
+    #[arg(long = "builder-exempt")]
+    builder_exempt: Vec<PathBuf>,
+
     /// Occurrences that trigger a repeated-value finding at the default threshold.
     #[arg(long)]
     repeated_value_min_occurrences: Option<usize>,
@@ -147,12 +155,17 @@ impl CheckArgs {
             config.check_function_ownership = true;
         }
 
+        if self.no_builders {
+            config.check_builders = false;
+        }
+
         config
             .repeated_value_exempt_prefixes
             .extend(self.repeated_value_exempt);
         config
             .ownership_exempt_prefixes
             .extend(self.function_ownership_exempt);
+        config.builder_exempt_prefixes.extend(self.builder_exempt);
 
         Ok(config)
     }

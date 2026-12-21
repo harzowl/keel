@@ -3,6 +3,7 @@
 //! Shared Rust repository checks.
 
 mod api;
+mod builders;
 mod check;
 mod config;
 mod consts;

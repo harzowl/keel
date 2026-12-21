@@ -62,7 +62,12 @@ fn trace_layer_records_selected_groups_and_frames_only() {
         record_frame: true,
         groups: vec!["cpu".to_owned()],
     };
-    let groups = vec![TraceTargetGroup::new("cpu", ["app::cpu"])];
+    let groups = vec![
+        TraceTargetGroup::builder()
+            .name("cpu")
+            .targets(vec!["app::cpu".to_owned()])
+            .build(),
+    ];
 
     {
         let TraceSetup { layer, guard } =
@@ -98,9 +103,12 @@ fn trace_layer_records_selected_groups_and_frames_only() {
 
 #[test]
 fn filters_follow_trace_state() {
-    let disabled = TraceOptions::new("app", "logs")
-        .with_default_filter("warn")
-        .with_trace_filter("debug");
+    let disabled = TraceOptions::builder()
+        .program_name("app")
+        .log_dir("logs")
+        .default_filter("warn")
+        .trace_filter("debug")
+        .build();
     let mut enabled = disabled.clone();
 
     enabled.selection.enabled = true;

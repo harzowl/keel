@@ -13,6 +13,7 @@ use syn::spanned::Spanned;
 mod modules;
 
 use crate::api;
+use crate::builders;
 use crate::config::Config;
 use crate::consts;
 use crate::docs;
@@ -53,6 +54,12 @@ pub(crate) fn run(config: &Config) -> Vec<String> {
         check.fail(&failure.path, failure.line, failure.message);
     }
 
+    let builders = std::mem::take(&mut check.builders);
+
+    for failure in builders.finish() {
+        check.fail(&failure.path, failure.line, failure.message);
+    }
+
     check.failures
 }
 
@@ -78,6 +85,9 @@ struct Check<'a> {
 
     /// Function ownership constructors, mutators and owner-first helpers.
     ownership: ownership::Scanner,
+
+    /// Public constructor builders and explicit-default checks.
+    builders: builders::Scanner,
 
     /// Files that are external modules compiled only under `#[cfg(test)]`.
     test_files: HashSet<PathBuf>,
@@ -110,6 +120,7 @@ impl<'a> Check<'a> {
             ),
             repeated: repeated::Scanner::new(config),
             ownership: ownership::Scanner::new(),
+            builders: builders::Scanner::new(config),
             test_files,
         }
     }
@@ -211,6 +222,10 @@ impl<'a> Check<'a> {
 
         if self.config.check_function_ownership && !test_support {
             self.ownership.file(path, parsed);
+        }
+
+        if self.config.check_builders && !test_support {
+            self.builders.file(path, parsed);
         }
     }
 

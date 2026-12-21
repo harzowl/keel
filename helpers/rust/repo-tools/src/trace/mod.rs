@@ -93,28 +93,22 @@ impl std::error::Error for TraceError {
     }
 }
 
+/// Default filter used when tracing is disabled.
+const DEFAULT_FILTER: &str = "info";
+
+/// Default filter used when tracing is enabled.
+const DEFAULT_TRACE_FILTER: &str = "debug";
+
 /// One repository-defined group of tracing target prefixes.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, bon::Builder)]
 pub struct TraceTargetGroup {
     /// Group name referenced by [`TraceSelection::groups`].
+    #[builder(into)]
     pub name: String,
 
     /// Target prefixes recorded when the group is selected.
+    #[builder(into)]
     pub targets: Vec<String>,
-}
-
-impl TraceTargetGroup {
-    /// Creates a target group for one repository subsystem.
-    #[must_use]
-    pub fn new(
-        name: impl Into<String>,
-        targets: impl IntoIterator<Item = impl Into<String>>,
-    ) -> Self {
-        Self {
-            name: name.into(),
-            targets: targets.into_iter().map(Into::into).collect(),
-        }
-    }
 }
 
 /// Selects whether tracing runs and which groups and frame events it records.
@@ -134,111 +128,46 @@ pub struct TraceSelection {
 }
 
 /// Repository-specific options for the shared trace stack.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, bon::Builder)]
 pub struct TraceOptions {
     /// Program name used for daily log files and trace report defaults.
+    #[builder(into)]
     pub program_name: String,
 
     /// Directory receiving daily log files and default trace reports.
+    #[builder(into)]
     pub log_dir: PathBuf,
 
-    /// Whether the console mirror is enabled in addition to the daily file.
+    /// Whether the console mirror is enabled in addition to the daily file. Defaults to `true`.
+    #[builder(default = true)]
     pub console: bool,
 
-    /// Panic log target; the panic message is logged before the default hook runs.
+    /// Panic log target; the panic message is logged before the default hook runs. Defaults to `program_name`.
+    #[builder(skip = program_name.clone())]
     pub panic_target: String,
 
-    /// Filter used when tracing is disabled.
+    /// Filter used when tracing is disabled. Defaults to `info`.
+    #[builder(into, default = DEFAULT_FILTER.to_owned())]
     pub default_filter: String,
 
-    /// Filter used when tracing is enabled.
+    /// Filter used when tracing is enabled. Defaults to `debug`.
+    #[builder(into, default = DEFAULT_TRACE_FILTER.to_owned())]
     pub trace_filter: String,
 
-    /// Trace report destination; `None` selects a dated path under the log directory.
+    /// Trace report destination; `None` selects a dated path under the log directory. Defaults to `None`.
+    #[builder(into)]
     pub trace_output: Option<PathBuf>,
 
-    /// Selected trace groups and frame events.
+    /// Selected trace groups and frame events. Defaults to tracing disabled with all flags off.
+    #[builder(default = TraceSelection::default())]
     pub selection: TraceSelection,
 
-    /// Repository-defined target groups.
+    /// Repository-defined target groups. Defaults to empty.
+    #[builder(default = Vec::new())]
     pub target_groups: Vec<TraceTargetGroup>,
 }
 
 impl TraceOptions {
-    /// Creates options for one program and log directory.
-    #[must_use]
-    pub fn new(program_name: impl Into<String>, log_dir: impl Into<PathBuf>) -> Self {
-        let program_name = program_name.into();
-
-        Self {
-            panic_target: program_name.clone(),
-            program_name,
-            log_dir: log_dir.into(),
-            console: true,
-            default_filter: "info".to_owned(),
-            trace_filter: "debug".to_owned(),
-            trace_output: None,
-            selection: TraceSelection::default(),
-            target_groups: Vec::new(),
-        }
-    }
-
-    /// Enables or disables the console mirror.
-    #[must_use]
-    pub fn with_console(mut self, enabled: bool) -> Self {
-        self.console = enabled;
-
-        self
-    }
-
-    /// Sets the filter used when tracing is disabled.
-    #[must_use]
-    pub fn with_default_filter(mut self, filter: impl Into<String>) -> Self {
-        self.default_filter = filter.into();
-
-        self
-    }
-
-    /// Sets the filter used when tracing is enabled.
-    #[must_use]
-    pub fn with_trace_filter(mut self, filter: impl Into<String>) -> Self {
-        self.trace_filter = filter.into();
-
-        self
-    }
-
-    /// Overrides the trace report output path.
-    #[must_use]
-    pub fn with_trace_output(mut self, path: impl Into<PathBuf>) -> Self {
-        self.trace_output = Some(path.into());
-
-        self
-    }
-
-    /// Sets the selected groups, frame flag and trace enable state.
-    #[must_use]
-    pub fn with_selection(mut self, selection: TraceSelection) -> Self {
-        self.selection = selection;
-
-        self
-    }
-
-    /// Adds one repository target group.
-    #[must_use]
-    pub fn with_target_group(mut self, group: TraceTargetGroup) -> Self {
-        self.target_groups.push(group);
-
-        self
-    }
-
-    /// Sets the panic log target.
-    #[must_use]
-    pub fn with_panic_target(mut self, target: impl Into<String>) -> Self {
-        self.panic_target = target.into();
-
-        self
-    }
-
     /// Returns the effective subscriber filter for the current trace state.
     #[must_use]
     pub fn effective_filter(&self) -> String {
