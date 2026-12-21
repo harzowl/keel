@@ -117,15 +117,53 @@ struct CheckArgs {
     /// Repository-relative path prefix exempt from repeated-value checks; repeatable.
     #[arg(long = "repeated-value-exempt")]
     repeated_value_exempt: Vec<PathBuf>,
+
+    /// Workspace root directory containing the root `Cargo.toml`.
+    #[arg(long)]
+    workspace_root: Option<PathBuf>,
+
+    /// Disable workspace manifest and dependency checks.
+    #[arg(long)]
+    no_workspace: bool,
+
+    /// Workspace package exempt from package layout, naming and metadata policy; repeatable.
+    #[arg(long = "workspace-exempt-package")]
+    workspace_exempt_package: Vec<String>,
+
+    /// Facade package checked for facade layout and re-export-only contents.
+    #[arg(long)]
+    workspace_facade_package: Option<String>,
+
+    /// Expected facade package path relative to the workspace root.
+    #[arg(long)]
+    workspace_facade_path: Option<PathBuf>,
+
+    /// Directory root containing crate packages relative to the workspace root.
+    #[arg(long)]
+    workspace_crate_root: Option<PathBuf>,
+
+    /// Directory root containing application packages relative to the workspace root.
+    #[arg(long)]
+    workspace_application_root: Option<PathBuf>,
+
+    /// SPDX license value required by workspace metadata policy.
+    #[arg(long)]
+    workspace_expected_license: Option<String>,
+
+    /// Expected license file path relative to the workspace root.
+    #[arg(long)]
+    workspace_license_file: Option<PathBuf>,
 }
 
 impl CheckArgs {
     /// Builds the effective configuration from the file and command-line overrides.
     fn into_config(self) -> Result<Config, String> {
-        let mut config = match self.config {
-            Some(path) => Config::load(&path)?,
+        let mut config = match &self.config {
+            Some(path) => Config::load(path)?,
             None => Config::default(),
         };
+
+        apply_workspace(&mut config, &self);
 
         if !self.roots.is_empty() {
             config.roots = self.roots;
@@ -197,6 +235,52 @@ impl CheckArgs {
         config.builder_exempt_prefixes.extend(self.builder_exempt);
 
         Ok(config)
+    }
+}
+
+/// Applies workspace command-line overrides to the effective configuration.
+fn apply_workspace(config: &mut Config, args: &CheckArgs) {
+    let workspace = &mut config.workspace;
+
+    if let Some(root) = &args.workspace_root {
+        workspace.root = root.clone();
+    }
+
+    if args.no_workspace {
+        workspace.check = false;
+    }
+
+    workspace
+        .package
+        .exempt_packages
+        .extend(args.workspace_exempt_package.iter().cloned());
+
+    if let Some(facade) = &args.workspace_facade_package {
+        workspace.package.facade_package = Some(facade.clone());
+
+        if !workspace.facade.packages.contains(facade) {
+            workspace.facade.packages.push(facade.clone());
+        }
+    }
+
+    if let Some(path) = &args.workspace_facade_path {
+        workspace.package.facade_path = Some(path.clone());
+    }
+
+    if let Some(root) = &args.workspace_crate_root {
+        workspace.package.crate_root = Some(root.clone());
+    }
+
+    if let Some(root) = &args.workspace_application_root {
+        workspace.package.application_root = Some(root.clone());
+    }
+
+    if let Some(license) = &args.workspace_expected_license {
+        workspace.baseline.expected_license = Some(license.clone());
+    }
+
+    if let Some(path) = &args.workspace_license_file {
+        workspace.baseline.license_file = Some(path.clone());
     }
 }
 
