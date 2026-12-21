@@ -30,6 +30,15 @@ pub(super) struct TraceGuard {
     writer: Arc<Mutex<TraceWriter<BufWriter<File>>>>,
 }
 
+/// Trace report layer and its flush guard created together.
+pub(super) struct TraceSetup<S> {
+    /// Report layer installed in the subscriber registry.
+    pub(super) layer: TraceLayer<S>,
+
+    /// Flush guard kept alive until shutdown.
+    pub(super) guard: TraceGuard,
+}
+
 /// Writes one Chrome Trace Event Format report.
 pub(super) struct TraceLayer<S> {
     /// Shared writer; the guard finishes the file after the layer stops.
@@ -52,20 +61,20 @@ pub(super) struct TraceLayer<S> {
 }
 
 impl<S> TraceLayer<S> {
-    /// Creates the trace report file and its flush guard.
-    pub(super) fn new(
+    /// Opens the trace report file and creates its flush guard.
+    pub(super) fn open(
         path: &Path,
         selection: TraceSelection,
         groups: Vec<TraceTargetGroup>,
-    ) -> io::Result<(Self, TraceGuard)> {
+    ) -> io::Result<TraceSetup<S>> {
         let file = File::create(path)?;
         let writer = Arc::new(Mutex::new(TraceWriter::new(BufWriter::new(file))));
         let guard = TraceGuard {
             writer: Arc::clone(&writer),
         };
 
-        Ok((
-            Self {
+        Ok(TraceSetup {
+            layer: Self {
                 writer,
                 selection,
                 groups,
@@ -74,7 +83,7 @@ impl<S> TraceLayer<S> {
                 _subscriber: PhantomData,
             },
             guard,
-        ))
+        })
     }
 
     /// Returns microseconds since report creation.
