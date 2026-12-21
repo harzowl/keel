@@ -59,7 +59,6 @@ pub(super) enum EventKind {
     },
 }
 
-// xtask: exempt mixed-fields (private-state): collected event keeps event shape beside its call-site location
 /// One occurrence collected before thresholds are applied.
 #[derive(Debug, Clone)]
 pub(super) struct Event {

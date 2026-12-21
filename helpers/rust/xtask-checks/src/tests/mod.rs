@@ -45,13 +45,6 @@ fn doc_comment_spacing_flags_a_field_attribute() {
 }
 
 #[test]
-fn exemption_comment_may_precede_doc_comment_or_attribute() {
-    let text = "// xtask: exempt struct-fields (config-record): reason long enough for the boundary\n/// Docs.\n#[derive(Debug)]\npub struct Sample;\n";
-
-    assert_eq!(spacing_failures(text).len(), 0);
-}
-
-#[test]
 fn ordinary_comment_after_a_statement_needs_a_blank_line() {
     let text = "fn sample() {\n    one();\n    // Explain.\n    two();\n}\n";
 

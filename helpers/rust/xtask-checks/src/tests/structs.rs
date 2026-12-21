@@ -108,20 +108,18 @@ fn container_bag_counts_option_and_namespaced_families() {
 
 #[test]
 fn mixed_composition_requires_pure_component_records() {
-    let source = "pub struct CombatProfile { damage: f32 }
-        pub struct AiConfigProfile { ai_type: String, difficulty: String, combat: CombatProfile }";
+    let source = "pub enum Complex { V0, V1, V2, V3, V4, V5, V6, V7, V8, V9, V10, V11, V12, V13, V14, V15, V16, V17, V18, V19, V20, V21, V22, V23, V24, V25, V26, V27, V28, V29 }\n        pub struct AiConfigProfile { ai_type: String, difficulty: String, combat: Complex }";
 
     let failures = scan(&[("src/ai.rs", source)]);
 
     assert_eq!(failures.len(), 1, "{failures:?}");
     assert!(has(
         &failures,
-        "AiConfigProfile mixes composite `CombatProfile` with loose fields `ai_type`, `difficulty`; group remaining fields into named records or keep the type flat"
+        "AiConfigProfile mixes composite `Complex` with loose fields `ai_type`, `difficulty`; group remaining fields into named records or keep the type flat"
     ));
 
     let flat = "pub struct Leaf { a: u8, b: String, external: ExternalType }";
-    let pure = "pub struct CombatProfile { damage: f32 }
-        pub struct Parent { combat: CombatProfile, targets: Vec<ExternalType>, option: Option<u8> }";
+    let pure = "pub enum Complex { V0, V1, V2, V3, V4, V5, V6, V7, V8, V9, V10, V11, V12, V13, V14, V15, V16, V17, V18, V19, V20, V21, V22, V23, V24, V25, V26, V27, V28, V29 }\n        pub struct Parent { combat: Complex, targets: Vec<ExternalType>, option: Option<u8> }";
     let failures = scan(&[("src/ok.rs", flat), ("src/pure.rs", pure)]);
 
     assert!(failures.is_empty(), "{failures:?}");
@@ -129,14 +127,13 @@ fn mixed_composition_requires_pure_component_records() {
 
 #[test]
 fn mixed_composition_fails_for_one_loose_field_and_enum_variants() {
-    let source = "pub struct CombatProfile { damage: f32 }
-        pub enum Profile { Mixed { combat: CombatProfile, scale: f32 } }";
+    let source = "pub enum Complex { V0, V1, V2, V3, V4, V5, V6, V7, V8, V9, V10, V11, V12, V13, V14, V15, V16, V17, V18, V19, V20, V21, V22, V23, V24, V25, V26, V27, V28, V29 }\n        pub enum Profile { Mixed { combat: Complex, scale: f32 } }";
     let failures = scan(&[("src/ai.rs", source)]);
 
     assert_eq!(failures.len(), 1, "{failures:?}");
     assert!(has(
         &failures,
-        "Profile::Mixed mixes composite `CombatProfile` with loose fields `scale`"
+        "Profile::Mixed mixes composite `Complex` with loose fields `scale`"
     ));
 }
 
@@ -192,119 +189,6 @@ fn test_support_paths_and_cfg_test_modules_are_ignored() {
 }
 
 #[test]
-fn exemptions_apply_per_rule_before_docs_and_attributes() {
-    let exempt_fields = format!(
-        "// xtask: exempt struct-fields (config-record): boundary record kept flat for external format\n{BIG_STRUCT}"
-    );
-    let failures = scan(&[("src/big.rs", &exempt_fields)]);
-
-    assert!(failures.is_empty(), "{failures:?}");
-
-    let per_rule = "// xtask: exempt struct-fields (config-record): boundary record kept flat for external format
-        pub struct Bag {
-            a: Option<u8>, b: Option<u8>, c: Option<u8>, d: Option<u8>,
-            e: Option<u8>, f: Option<u8>, g: Option<u8>, h: Option<u8>,
-            i: u8, j: u8, k: u8, l: u8, m: u8,
-        }";
-    let failures = scan(&[("src/bag.rs", per_rule)]);
-
-    assert_eq!(failures.len(), 1, "{failures:?}");
-    assert!(has(&failures, "Bag has 8 Option fields"));
-
-    let with_attrs = "// xtask: exempt container-bag (output-record): scene tables are assembled and consumed together\n/// Docs.\n#[derive(Debug)]\npub struct Scene { a: Option<u8>, b: Option<u8>, c: Option<u8>, d: Option<u8>, e: Option<u8>, f: Option<u8>, g: Option<u8>, h: Option<u8> }";
-    let failures = scan(&[("src/scene.rs", with_attrs)]);
-
-    assert!(failures.is_empty(), "{failures:?}");
-}
-
-#[test]
-fn invalid_exemption_tags_rules_and_reasons_fail() {
-    let bad_tag = format!(
-        "// xtask: exempt struct-fields (unknown-tag): this reason is definitely long enough\n{BIG_STRUCT}"
-    );
-    let short = format!("// xtask: exempt struct-fields (config-record): too short\n{BIG_STRUCT}");
-    let bad_rule = format!(
-        "// xtask: exempt struct-field (config-record): this reason is definitely long enough\n{BIG_STRUCT}"
-    );
-    let missing_tag = format!(
-        "// xtask: exempt struct-fields: this reason is definitely long enough\n{BIG_STRUCT}"
-    );
-    let failures = scan(&[
-        ("src/tag.rs", &bad_tag),
-        ("src/short.rs", &short),
-        ("src/rule.rs", &bad_rule),
-        ("src/missing.rs", &missing_tag),
-    ]);
-
-    assert!(has(&failures, "unknown tag `unknown-tag`"), "{failures:?}");
-    assert!(
-        has(&failures, "reason must be at least 20 characters"),
-        "{failures:?}"
-    );
-    assert!(
-        has(&failures, "unknown rule `struct-field`"),
-        "{failures:?}"
-    );
-    assert!(has(&failures, "missing controlled tag"), "{failures:?}");
-}
-
-#[test]
-fn stale_exemptions_and_shared_budget_fail() {
-    let stale =
-        "// xtask: exempt container-bag (output-record): scene tables are assembled together
-        pub struct Small { a: u8 }";
-    let failures = scan(&[("src/stale.rs", stale)]);
-
-    assert_eq!(failures.len(), 1, "{failures:?}");
-    assert!(has(
-        &failures,
-        "stale xtask exemption for container-bag on Small"
-    ));
-
-    let source = "// xtask: exempt struct-fields (config-record): boundary record kept flat for external format\npub struct One { a: u8, b: u8, c: u8, d: u8, e: u8, f: u8, g: u8, h: u8, i: u8, j: u8, k: u8, l: u8, m: u8 }";
-    let second = source.replace("One", "Two");
-    let third = source.replace("One", "Three");
-    let files = [
-        ("src/one.rs", source),
-        ("src/two.rs", second.as_str()),
-        ("src/three.rs", third.as_str()),
-    ];
-    let config = Config {
-        check_similar_structs: false,
-        ..Config::default()
-    };
-    let failures = scan_with(&files, &config);
-
-    assert_eq!(failures.len(), 1, "{failures:?}");
-    assert!(has(
-        &failures,
-        "3 inline struct exemptions exceed the limit of 2"
-    ));
-    assert!(has(&failures, "struct-fields on One"));
-}
-
-#[test]
-fn similar_structs_exemption_is_used_and_stale_when_unneeded() {
-    let source = "// xtask: exempt similar-structs (save-mirror): saved record mirrors the runtime owner intentionally
-        pub struct Alpha { a: u8, b: u8, c: u8, d: u8 }
-        pub struct Beta { a: u8, b: u8, c: u8, d: u8 }";
-    let failures = scan(&[("src/sim.rs", source)]);
-
-    assert!(failures.is_empty(), "{failures:?}");
-
-    let stale = "// xtask: exempt similar-structs (save-mirror): saved record mirrors the runtime owner intentionally
-        pub struct Alpha { a: u8, b: u8, c: u8, d: u8 }
-        pub struct Beta { e: u8, f: u8, g: u8, h: u8 }";
-    let failures = scan(&[("src/stale.rs", stale)]);
-
-    assert_eq!(failures.len(), 1, "{failures:?}");
-    assert!(has(
-        &failures,
-        "stale xtask exemption for similar-structs on Alpha"
-    ));
-}
-
-#[test]
 fn struct_check_config_defaults_and_toggles_apply() {
     let defaults = Config::default();
 
@@ -314,7 +198,6 @@ fn struct_check_config_defaults_and_toggles_apply() {
     assert!(defaults.check_similar_structs);
     assert_eq!(defaults.similar_struct_min_shared, 4);
     assert_eq!(defaults.similar_struct_min_percent, 75);
-    assert_eq!(defaults.max_struct_exemptions, 2);
 
     let disabled = Config {
         check_struct_size: false,
