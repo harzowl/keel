@@ -1,0 +1,24 @@
+#!/usr/bin/env sh
+set -eu
+
+root=$(git rev-parse --show-toplevel)
+cd "$root"
+
+message_file=$1
+subject=$(git stripspace --strip-comments <"$message_file" | sed -n '1p')
+commit_type=$(printf '%s\n' "$subject" | sed -nE 's/^([a-z]+)(\([^)]*\))?!?: .*/\1/p')
+
+case "$commit_type" in
+    feat | fix)
+        ;;
+    *)
+        exit 0
+        ;;
+esac
+
+file_count=$(git diff --cached --name-only | wc -l | tr -d ' ')
+
+if [ "$file_count" -gt 5 ]; then
+    echo "commit blocked: $commit_type commit touches $file_count files; split into atomic commits of at most 5 files" >&2
+    exit 1
+fi

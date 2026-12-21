@@ -1,0 +1,5 @@
+#!/usr/bin/env sh
+set -eu
+
+root=$(git rev-parse --show-toplevel)
+exec "$root/helpers/shell/hooks/body/commit-msg" "$@"
