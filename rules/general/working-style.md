@@ -129,6 +129,7 @@ display-label table or category table over the same keys is a
 - A warning or error is fixed or tracked in an issue. "Pre-existing" is not a reason to ignore it.
 - If a warning is real but out of scope, open an issue with the command, full output and commit, then link it from the change.
 - Do not suppress a warning or bypass a check to make it pass.
+- Never edit `xtask`, check configuration, rule files or other guidance settings to add a workaround for a finding. Checks and rules are added for a reason: fix the code, or use an explicit reviewed exception only where the rule provides one. Do not disable, weaken or exempt a check to reach green.
 
 ## Approval
 
