@@ -206,7 +206,7 @@ fn load_trait_body(
         )?;
         if !explicit && options.write_default_config {
             ::repo_tools::config::write_missing_config::<Self>(
-                &config_path, text.as_deref(), Self::SECTIONS, &settings, &mut audit,
+                &config_path, text.as_deref(), Self::SECTIONS, &mut audit,
             )?;
         }
         Ok(::repo_tools::config::SettingsLoad {

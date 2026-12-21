@@ -44,14 +44,14 @@ impl DefaultConfigWrite {
     /// Creates a missing default config file or adds missing settings to it.
     ///
     /// Existing keys, values, comments and ordering stay untouched. Missing
-    /// schema settings are filled from `current`. Returns `None` when the file
+    /// schema settings are filled from `defaults`. Returns `None` when the file
     /// already contains every configured setting, and writes atomically so an
     /// interrupted write leaves no partial file.
     pub(super) fn write_missing(
         path: &Path,
         existing: Option<&str>,
         sections: &[SectionMeta],
-        current: &Value,
+        defaults: &Value,
     ) -> Result<Option<Self>, ConfigError> {
         match existing {
             None => {
@@ -59,7 +59,7 @@ impl DefaultConfigWrite {
                     return Ok(None);
                 }
 
-                let text = render_default_config(sections, current);
+                let text = render_default_config(sections, defaults);
 
                 atomic_write(path, text.as_bytes())?;
 
@@ -69,7 +69,7 @@ impl DefaultConfigWrite {
                 }))
             }
             Some(text) => {
-                let Some(updated) = merge_missing_config(path, text, sections, current)? else {
+                let Some(updated) = merge_missing_config(path, text, sections, defaults)? else {
                     return Ok(None);
                 };
 
@@ -89,7 +89,7 @@ fn merge_missing_config(
     path: &Path,
     existing: &str,
     sections: &[SectionMeta],
-    current: &Value,
+    defaults: &Value,
 ) -> Result<Option<String>, ConfigError> {
     let mut document = existing
         .parse::<DocumentMut>()
@@ -97,12 +97,12 @@ fn merge_missing_config(
             path: path.to_path_buf(),
             source: Box::new(source),
         })?;
-    let Some(current) = current.as_table() else {
+    let Some(defaults) = defaults.as_table() else {
         return Ok(None);
     };
     let mut changed = false;
 
-    merge_sections(document.as_table_mut(), sections, current, &mut changed);
+    merge_sections(document.as_table_mut(), sections, defaults, &mut changed);
 
     if !changed {
         return Ok(None);
@@ -115,11 +115,11 @@ fn merge_missing_config(
 fn merge_sections(
     table: &mut dyn TableLike,
     sections: &[SectionMeta],
-    current: &Table,
+    defaults: &Table,
     changed: &mut bool,
 ) {
     for section in sections {
-        let Some(section_current) = current.get(section.key).and_then(Value::as_table) else {
+        let Some(section_defaults) = defaults.get(section.key).and_then(Value::as_table) else {
             continue;
         };
 
@@ -127,7 +127,7 @@ fn merge_sections(
             if let Some(section_table) =
                 table.get_mut(section.key).and_then(Item::as_table_like_mut)
             {
-                merge_section(section_table, section, section_current, changed);
+                merge_section(section_table, section, section_defaults, changed);
             }
 
             continue;
@@ -135,7 +135,7 @@ fn merge_sections(
 
         let mut section_table = toml_edit::Table::new();
 
-        merge_section(&mut section_table, section, section_current, changed);
+        merge_section(&mut section_table, section, section_defaults, changed);
 
         if !section_table.is_empty() {
             table.insert(section.key, Item::Table(section_table));
@@ -148,7 +148,7 @@ fn merge_sections(
 fn merge_section(
     table: &mut dyn TableLike,
     section: &SectionMeta,
-    current: &Table,
+    defaults: &Table,
     changed: &mut bool,
 ) {
     for field in section.fields {
@@ -156,7 +156,7 @@ fn merge_section(
             continue;
         }
 
-        let Some(value) = current.get(field.binding.key) else {
+        let Some(value) = defaults.get(field.binding.key) else {
             continue;
         };
 
@@ -168,7 +168,7 @@ fn merge_section(
         *changed = true;
     }
 
-    merge_sections(table, section.children, current, changed);
+    merge_sections(table, section.children, defaults, changed);
 }
 
 /// Converts one parsed TOML value into an editable TOML value.
@@ -200,10 +200,11 @@ fn edit_value(value: &Value) -> EditValue {
     }
 }
 
-/// Renders schema comments and current settings into TOML text.
+/// Renders schema comments and compiled defaults into TOML text.
 #[must_use]
 pub fn render_default_config(sections: &[SectionMeta], defaults: &Value) -> String {
-    let mut out = String::from("# Default configuration generated from the current settings.\n");
+    let mut out =
+        String::from("# Default configuration generated from the compiled schema defaults.\n");
     let root = defaults.as_table();
 
     for section in sections {
