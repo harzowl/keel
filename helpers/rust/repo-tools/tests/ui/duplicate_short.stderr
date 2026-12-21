@@ -1,8 +1,8 @@
 error[E0080]: evaluation panicked: duplicate config short option; remove one #[config(short)]
  --> tests/ui/duplicate_short.rs:5:10
   |
-5 | #[derive(AgentConfig)]
-  |          ^^^^^^^^^^^ evaluation of `_` failed inside this call
+5 | #[derive(SettingsSchema)]
+  |          ^^^^^^^^^^^^^^ evaluation of `_` failed inside this call
   |
 note: inside `validate_unique`
  --> $RUST/core/src/panic.rs

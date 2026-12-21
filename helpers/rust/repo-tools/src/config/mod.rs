@@ -2,7 +2,7 @@
 
 //! Schema-generated application settings.
 //!
-//! Settings are declared once with [`AgentConfig`]. The default surface is
+//! Settings are declared once with [`SettingsSchema`]. The default surface is
 //! TOML plus `--set`; a field opts into a dedicated command-line option with
 //! `#[config(cli)]` and into an environment alias with `#[config(env)]`.
 //!
@@ -11,7 +11,7 @@
 //! field are rejected together instead of silently choosing one.
 //!
 //! ```no_run
-//! #[derive(repo_tools::config::AgentConfig)]
+//! #[derive(repo_tools::config::SettingsSchema)]
 //! #[config(prefix = "EXAMPLE", file = "example.toml", title = "Example", app = "example")]
 //! struct Settings {
 //!     /// Directory containing the application input data.
@@ -52,7 +52,7 @@ pub use meta::{
 pub use paths::{default_cache_dir, default_config_dir, default_config_path, default_data_dir};
 
 pub use clap;
-pub use repo_tools_derive::{AgentConfig, AgentValueEnum};
+pub use repo_tools_derive::{SettingsSchema, SettingsValueEnum};
 pub use serde;
 pub use toml;
 

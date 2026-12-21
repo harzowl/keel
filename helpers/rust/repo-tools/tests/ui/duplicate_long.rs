@@ -1,8 +1,8 @@
 use std::path::PathBuf as Path;
 
-use repo_tools::config::AgentConfig;
+use repo_tools::config::SettingsSchema;
 
-#[derive(AgentConfig)]
+#[derive(SettingsSchema)]
 #[config(prefix = "DUPLONG", file = "long.toml")]
 struct LongSettings {
     /// Left path section.
@@ -14,14 +14,14 @@ struct LongSettings {
     right: Right,
 }
 
-#[derive(AgentConfig)]
+#[derive(SettingsSchema)]
 struct Left {
     /// Directory holding the application input data.
     #[config(cli, required)]
     data_dir: Path,
 }
 
-#[derive(AgentConfig)]
+#[derive(SettingsSchema)]
 struct Right {
     /// Directory holding the trace output.
     #[config(cli, required)]

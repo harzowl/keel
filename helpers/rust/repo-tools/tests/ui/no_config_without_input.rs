@@ -1,6 +1,6 @@
-use repo_tools::config::AgentConfig;
+use repo_tools::config::SettingsSchema;
 
-#[derive(AgentConfig)]
+#[derive(SettingsSchema)]
 struct Settings {
     /// Runtime-only value.
     #[config(no_config, required)]

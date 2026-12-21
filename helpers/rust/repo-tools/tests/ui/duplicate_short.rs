@@ -1,8 +1,8 @@
 use std::path::PathBuf as Path;
 
-use repo_tools::config::AgentConfig;
+use repo_tools::config::SettingsSchema;
 
-#[derive(AgentConfig)]
+#[derive(SettingsSchema)]
 #[config(prefix = "DUPSHORT", file = "short.toml")]
 struct ShortSettings {
     /// Files used by the test.
@@ -10,7 +10,7 @@ struct ShortSettings {
     files: Files,
 }
 
-#[derive(AgentConfig)]
+#[derive(SettingsSchema)]
 struct Files {
     /// Application input data location.
     #[config(cli, short, required)]

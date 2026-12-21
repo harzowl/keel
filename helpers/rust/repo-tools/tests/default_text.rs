@@ -1,8 +1,8 @@
 //! Inferred default text tests.
 
-use repo_tools::config::{AgentConfig, AgentValueEnum};
+use repo_tools::config::{SettingsSchema, SettingsValueEnum};
 
-#[derive(Debug, AgentConfig)]
+#[derive(Debug, SettingsSchema)]
 #[config(prefix = "EXAMPLE", file = "default-text.toml", title = "Defaults")]
 struct Settings {
     /// Tuning values with different default forms.
@@ -10,7 +10,7 @@ struct Settings {
     values: Values,
 }
 
-#[derive(Debug, AgentConfig)]
+#[derive(Debug, SettingsSchema)]
 struct Values {
     /// Whether the feature is enabled by default.
     #[config(default = true)]
@@ -42,7 +42,7 @@ struct Values {
 }
 
 /// Modes used to check enum-path default inference.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, AgentValueEnum)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, SettingsValueEnum)]
 enum Mode {
     /// Fast processing mode.
     Fast,

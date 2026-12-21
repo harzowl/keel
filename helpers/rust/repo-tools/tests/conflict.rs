@@ -1,8 +1,8 @@
 //! Mutually exclusive setting tests.
 
-use repo_tools::config::AgentConfig;
+use repo_tools::config::SettingsSchema;
 
-#[derive(Debug, AgentConfig)]
+#[derive(Debug, SettingsSchema)]
 #[config(prefix = "EXAMPLE", file = "conflict-test.toml", title = "Conflict")]
 struct Settings {
     /// Graphics mode options.
@@ -10,7 +10,7 @@ struct Settings {
     graphics: Graphics,
 }
 
-#[derive(Debug, AgentConfig)]
+#[derive(Debug, SettingsSchema)]
 struct Graphics {
     /// Whether HDR mode runs.
     #[config(default = true)]
