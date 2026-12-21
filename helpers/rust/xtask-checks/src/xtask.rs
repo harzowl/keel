@@ -4,7 +4,7 @@ use std::ffi::OsString;
 use std::path::Path;
 use std::process::ExitCode;
 
-use clap::{Command, arg};
+use clap::Command;
 
 use crate::Config;
 
@@ -35,19 +35,14 @@ pub fn run<P: Project>(mut project: P) -> ExitCode {
     match matches.subcommand() {
         None | Some(("check", _)) => check(&project),
         Some((name, submatches)) => {
-            let raw = submatches
+            let args = submatches
                 .get_many::<OsString>("")
                 .into_iter()
                 .flatten()
                 .map(|argument| argument.to_string_lossy().into_owned())
                 .collect::<Vec<_>>();
-            let args = if raw.first().is_some_and(|first| first == name) {
-                &raw[1..]
-            } else {
-                &raw[..]
-            };
 
-            dispatch(&mut project, name, args)
+            dispatch(&mut project, name, &args)
         }
     }
 }
@@ -57,11 +52,6 @@ fn cli() -> Command {
     Command::new("xtask")
         .about("Repository checks and generated-reference commands")
         .subcommand(Command::new("check").about("Run shared and repository-specific checks"))
-        .arg(
-            arg!([command] "Repository-specific command")
-                .num_args(0..)
-                .allow_hyphen_values(true),
-        )
         .allow_external_subcommands(true)
 }
 
@@ -117,4 +107,25 @@ fn check<P: Project>(project: &P) -> ExitCode {
     }
 
     ExitCode::FAILURE
+}
+
+#[cfg(test)]
+mod tests {
+    use super::cli;
+
+    #[test]
+    fn external_subcommand_captures_name_and_arguments() {
+        let matches = cli()
+            .try_get_matches_from(["xtask", "config-doc", "--check"])
+            .expect("parse external command");
+        let (name, submatches) = matches.subcommand().expect("subcommand");
+        let args = submatches
+            .get_many::<std::ffi::OsString>("")
+            .expect("external arguments")
+            .map(|argument| argument.to_string_lossy().into_owned())
+            .collect::<Vec<_>>();
+
+        assert_eq!(name, "config-doc");
+        assert_eq!(args, vec!["--check"]);
+    }
 }
