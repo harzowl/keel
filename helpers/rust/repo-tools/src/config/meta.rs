@@ -214,6 +214,9 @@ pub struct SectionMeta {
     /// Leaf settings in declaration order.
     pub fields: &'static [FieldMeta],
 
+    /// Nested sections directly beneath this section in declaration order.
+    pub children: &'static [SectionMeta],
+
     /// In-app settings page this section is linked into, when linked.
     pub in_ui: Option<&'static str>,
 
@@ -222,4 +225,14 @@ pub struct SectionMeta {
 
     /// Default slider bounds for fields in this section.
     pub range: Option<UiRange>,
+}
+
+/// Joins one parent section path with a child section key.
+#[must_use]
+pub(crate) fn join_section_path(parent: &str, key: &str) -> String {
+    if parent.is_empty() {
+        key.to_owned()
+    } else {
+        format!("{parent}.{key}")
+    }
 }
