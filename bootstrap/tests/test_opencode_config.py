@@ -23,6 +23,7 @@ TEMPLATE = (
 )
 LOCAL_COMMANDS = {
     "bevy-fairy",
+    "bevy_brp_mcp",
     "codebase-memory-mcp",
     "mcp-nixos",
     "mcp-server-memory",
@@ -54,6 +55,7 @@ class OpenCodeConfigTest(unittest.TestCase):
         self.assertEqual(
             set(servers),
             {
+                "bevy-brp",
                 "bevy-fairy",
                 "codebase-memory",
                 "context7",
@@ -63,6 +65,7 @@ class OpenCodeConfigTest(unittest.TestCase):
                 "nixos",
             },
         )
+        self.assertEqual(servers["bevy-brp"]["command"], ["bevy_brp_mcp"])
         self.assertEqual(
             servers["memory"]["command"],
             ["sh", "docs/repo-kit/helpers/shell/mcp-memory"],
@@ -87,6 +90,7 @@ class OpenCodeConfigTest(unittest.TestCase):
 
         self.assertIn("codebase-memory", servers)
         self.assertIn("memory", servers)
+        self.assertNotIn("bevy-brp", servers)
         self.assertNotIn("bevy-fairy", servers)
         self.assertNotIn("nixos", servers)
 
