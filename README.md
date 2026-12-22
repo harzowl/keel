@@ -1,8 +1,10 @@
-# Repo Kit
+# Keel
 
-Shared rules, enforcement helpers, reusable CI and bootstrap presets for repositories that want consistent working rules.
+Keel is a project framework for keeping repositories consistent: shared rules, feature-driven bootstrap and generated configuration, reusable checks and CI, and project-local overrides and custom checks.
 
-`repo-kit` is the canonical home for general rules. A consumer repository keeps only rules that depend on a fact unique to that repository and links the rest from here.
+Keel is the successor to `repo-kit`. The full feature-reconciliation design is tracked in [issue #145](https://github.com/harzowl/keel/issues/145). Until that migration lands, executable compatibility names such as `docs/repo-kit`, `.repo-kit.toml`, `helpers/shell/repo-kit`, `repo-kit-checks` and `repo_tools` retain their current identifiers.
+
+Keel is the canonical home for general rules. A consumer repository keeps only rules that depend on a fact unique to that repository and links the rest from here.
 
 ## Layout
 
@@ -12,12 +14,12 @@ Shared rules, enforcement helpers, reusable CI and bootstrap presets for reposit
 - `helpers/` - shared checks and scripts; the Rust checks, shared runtime crates, Python hygiene scanner, C/C++ checks and shell hooks live here.
 - `.github/workflows/` - reusable GitHub Actions workflows. GitHub requires callable workflows here.
 - `ci/github/` - issue templates, pull request template, composite actions and workflow documentation.
-- `bootstrap/` - script that wires this repository into a consumer repository.
+- `bootstrap/` - script that wires Keel into a consumer repository.
 - `presets/` - named compositions of rules, helpers, CI and templates; start with `rust-workspace`.
 
 ## Shared Rust crates
 
-Consumer-facing runtime crates are exposed under the `repo_tools` namespace in `helpers/rust/repo-tools`:
+Consumer-facing runtime crates are exposed under the `repo_tools` compatibility namespace in `helpers/rust/repo-tools`:
 
 - `repo_tools::config` - configuration builder and derive support.
 - `repo_tools::trace` - shared trace implementation covering subscriber and layer setup, console and file logging, optional Chrome Trace Event Format reports, guards, panic hook, filters and frame timing helpers.
@@ -91,10 +93,10 @@ Replace a repository-local `trace` module with `Settings::builder()` and `TraceO
 From the root of a consumer repository, run the bootstrap script from a checkout of this repository:
 
 ```sh
-bash path/to/repo-kit/bootstrap/bootstrap.sh rust-workspace
+bash path/to/keel/bootstrap/bootstrap.sh rust-workspace
 ```
 
-Bootstrap adds this repository as a submodule at `docs/repo-kit`, writes the managed `AGENTS.md` section, creates missing preset templates and hooks, sets `core.hooksPath` only when the repository does not already configure it and creates `.repo-kit.toml` recording the preset, template variables, generated files and local hook paths. The generated `.opencode/opencode.json` includes shared skills, remote MCP servers and local MCP servers whose commands are available during bootstrap. Created and existing template files are recorded as repository-owned after bootstrap; shared executable checks stay in the pinned submodule, so only config, thin shims and pins remain in the consumer.
+Bootstrap adds Keel as a submodule (currently at the compatibility path `docs/repo-kit`), writes the managed `AGENTS.md` section, creates missing preset templates and hooks, sets `core.hooksPath` only when the repository does not already configure it and creates `.repo-kit.toml` recording the preset, template variables, generated files and local hook paths. The generated `.opencode/opencode.json` includes shared skills, remote MCP servers and local MCP servers whose commands are available during bootstrap. Created and existing template files are recorded as repository-owned after bootstrap; shared executable checks stay in the pinned submodule, so only config, thin shims and pins remain in the consumer.
 
 Rules are edited in this repository. A consumer session that finds a general rule adds it here and updates its pin; see `rules/general/rule-placement.md`.
 
@@ -111,7 +113,7 @@ docs/repo-kit/helpers/shell/repo-kit update
 
 Existing consumers can migrate incrementally by moving managed paths into `repo_owned` in `.repo-kit.toml`; the shared executable logic stays in the pinned submodule. Repository wrappers `tools/check.sh`, `tools/format.sh`, `tools/check-rust.sh` and hooks stay thin shims over `docs/repo-kit/helpers/...`; local checks live in `.repo-kit/checks.d/*.sh` and optional local pre-push tests live in `.repo-kit/tests.d/*.sh`.
 
-The pre-commit hook formats staged files and runs `tools/check.sh --staged`, which skips compile-heavy workspace verification. The pre-push hook calls `helpers/shell/repo-kit check-push`, runs full `tools/check.sh`, then the shared `helpers/shell/test.sh` runner. The check blocks pushes to protected branches (`main`/`master`), rejects branches that do not match `<type>/<issue>-<slug>`, blocks a stale repo-kit pin, and refuses to pass when the upstream ref cannot be read. The test runner runs workspace and doc tests for a Rust workspace using `cargo-nextest` when available and runs any `.repo-kit/tests.d/*.sh` hooks.
+The pre-commit hook formats staged files and runs `tools/check.sh --staged`, which skips compile-heavy workspace verification. The pre-push hook calls `helpers/shell/repo-kit check-push`, runs full `tools/check.sh`, then the shared `helpers/shell/test.sh` runner. The check blocks pushes to protected branches (`main`/`master`), rejects branches that do not match `<type>/<issue>-<slug>`, blocks a stale Keel pin, and refuses to pass when the upstream ref cannot be read. The test runner runs workspace and doc tests for a Rust workspace using `cargo-nextest` when available and runs any `.repo-kit/tests.d/*.sh` hooks.
 
 The shared `commit-msg` hook blocks `feat` and `fix` commits that stage more than five files, so larger changes are split into atomic commits.
 
