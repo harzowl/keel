@@ -11,6 +11,7 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 FORMAT_HELPER = REPO_ROOT / "helpers" / "shell" / "format.sh"
+CHECK_HELPER = REPO_ROOT / "helpers" / "shell" / "check.sh"
 CHECK_RUST_HELPER = REPO_ROOT / "helpers" / "shell" / "check-rust.sh"
 
 
@@ -189,6 +190,55 @@ class StagedRustCheckTests(unittest.TestCase):
             self.assertIn("cargo clippy --workspace --all-targets", calls)
             self.assertIn("cargo deny check", calls)
             self.assertIn("cargo machete", calls)
+
+
+class NixReexecTests(unittest.TestCase):
+    """Check staged flags survive the Nix shell re-exec."""
+
+    def run_reexec(self, helper: Path) -> str:
+        with tempfile.TemporaryDirectory() as temporary:
+            repo = Path(temporary)
+
+            init_repo(repo)
+            (repo / "flake.nix").write_text("{}\n", encoding="utf-8")
+
+            binary = repo / "bin"
+
+            binary.mkdir()
+
+            log = repo / "nix.log"
+
+            write_executable(
+                binary / "nix",
+                '#!/usr/bin/env sh\nprintf "%s\\n" "$*" >> "$NIX_LOG"\n',
+            )
+
+            environment = os.environ.copy()
+
+            environment.pop("IN_NIX_SHELL", None)
+            environment.pop("REPO_KIT_IN_NIX", None)
+
+            environment["NIX_LOG"] = str(log)
+            environment["PATH"] = f"{binary}:{environment['PATH']}"
+
+            result = subprocess.run(
+                ["sh", str(helper), "--staged"],
+                cwd=repo,
+                text=True,
+                capture_output=True,
+                check=False,
+                env=environment,
+            )
+
+            self.assertEqual(result.returncode, 0, result.stderr)
+
+            return log.read_text(encoding="utf-8")
+
+    def test_check_preserves_staged_flag_across_reexec(self) -> None:
+        self.assertIn("--staged", self.run_reexec(CHECK_HELPER))
+
+    def test_check_rust_preserves_staged_flag_across_reexec(self) -> None:
+        self.assertIn("--staged", self.run_reexec(CHECK_RUST_HELPER))
 
 
 if __name__ == "__main__":
