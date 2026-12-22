@@ -1,0 +1,7 @@
+id = "meson"
+detect_names = ["meson.build"]
+detect_suffixes = []
+detect_globs = []
+requires = []
+required_settings = []
+nix_packages = []

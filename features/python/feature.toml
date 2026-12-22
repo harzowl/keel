@@ -1,0 +1,7 @@
+id = "python"
+detect_names = ["pyproject.toml", "setup.py", "setup.cfg"]
+detect_suffixes = [".py"]
+detect_globs = ["requirements*.txt"]
+requires = []
+required_settings = []
+nix_packages = ["python3"]

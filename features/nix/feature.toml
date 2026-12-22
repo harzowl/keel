@@ -1,0 +1,7 @@
+id = "nix"
+detect_names = ["flake.nix"]
+detect_suffixes = []
+detect_globs = []
+requires = []
+required_settings = []
+nix_packages = []

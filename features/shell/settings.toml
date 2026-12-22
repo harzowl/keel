@@ -1,0 +1,2 @@
+[checks.shell]
+directory_layout_extensions = [".sh"]

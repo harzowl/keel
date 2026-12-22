@@ -1,0 +1,31 @@
+id = "rust"
+detect_names = ["Cargo.toml"]
+detect_suffixes = []
+detect_globs = []
+requires = []
+required_settings = ["checks.rust.workspace.package.facade_package"]
+optional_settings = [
+  "checks.rust.workspace.package.facade_package",
+  "checks.rust.workspace.package.facade_path",
+  "checks.rust.workspace.package.crate_root",
+  "checks.rust.workspace.package.application_root",
+  "checks.rust.workspace.baseline.expected_license",
+  "checks.rust.workspace.baseline.license_file",
+]
+nix_packages = []
+
+[[array_table_fields]]
+path = "checks.rust.workspace.dependencies.rules"
+fields = [
+  "source_package_prefixes",
+  "source_path_prefixes",
+  "dependency_kinds",
+  "target_origin",
+  "target_patterns",
+  "target_path_prefixes",
+  "action",
+]
+
+[[array_table_fields]]
+path = "checks.rust.workspace.dependencies.restricted_dependencies"
+fields = ["crate_patterns", "allowed_paths"]
