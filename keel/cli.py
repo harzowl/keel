@@ -565,6 +565,7 @@ def build_parser() -> argparse.ArgumentParser:
     hook = subparsers.add_parser("hook", help=argparse.SUPPRESS)
 
     hook.add_argument("hook_name", choices=["pre-commit", "pre-push"])
+    hook.add_argument("hook_args", nargs="*")
     add_report_options(hook)
     hook.set_defaults(handler=command_hook)
 
