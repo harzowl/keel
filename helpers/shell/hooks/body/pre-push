@@ -4,6 +4,10 @@ set -eu
 root=$(git rev-parse --show-toplevel)
 cd "$root"
 
+if [ -z "${IN_NIX_SHELL:-}" ] && command -v nix >/dev/null 2>&1 && [ -f flake.nix ]; then
+    exec nix --extra-experimental-features 'nix-command flakes' develop --command "$0" "$@"
+fi
+
 path=docs/repo-kit
 if [ -f .repo-kit.toml ]; then
     configured=$(sed -n 's/^submodule_path *= *"\([^"]*\)".*/\1/p' .repo-kit.toml | head -n 1)
@@ -13,4 +17,5 @@ if [ -f .repo-kit.toml ]; then
 fi
 
 "$path/helpers/shell/repo-kit" check-push
+tools/check.sh
 "$path/helpers/shell/test.sh" "$@"
