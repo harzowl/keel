@@ -7,9 +7,9 @@ import argparse
 import re
 import subprocess
 import sys
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable
 
 CPP_SUFFIXES = {".c", ".cc", ".cpp", ".cxx", ".h", ".hh", ".hpp", ".hxx"}
 CXX_SUFFIXES = {".cc", ".cpp", ".cxx", ".hh", ".hpp", ".hxx"}
@@ -263,7 +263,6 @@ def tokenize(source: str) -> list[Token]:
                     source, index, prefix, line, column
                 )
             else:
-                quote = prefix[-1]
                 index, line, column = _consume_quoted(
                     source, index, prefix, line, column
                 )

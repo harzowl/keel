@@ -372,10 +372,10 @@ def _token_end_line(token: Token) -> int:
 
 
 def _is_doc_comment(text: str) -> bool:
-    if text.startswith("///<") or text.startswith("//!<"):
+    if text.startswith(("///<", "//!<")):
         return False
 
-    if text.startswith("/**<") or text.startswith("/*!<"):
+    if text.startswith(("/**<", "/*!<")):
         return False
 
     if text.startswith("///"):
@@ -401,8 +401,7 @@ def _comment_lines(token: Token) -> list[_DocLine]:
         marker_len = 4 if text.startswith(("///<", "//!<")) else 3
         content = text[marker_len:]
 
-        if content.startswith(" "):
-            content = content[1:]
+        content = content.removeprefix(" ")
 
         return [_DocLine(token.line, content)]
 
@@ -410,8 +409,7 @@ def _comment_lines(token: Token) -> list[_DocLine]:
         marker_len = 4 if text.startswith(("/**<", "/*!<")) else 3
         body = text[marker_len:]
 
-        if body.endswith("*/"):
-            body = body[:-2]
+        body = body.removesuffix("*/")
 
         result: list[_DocLine] = []
 
@@ -421,8 +419,7 @@ def _comment_lines(token: Token) -> list[_DocLine]:
             if line.startswith("*"):
                 line = line[1:]
 
-                if line.startswith(" "):
-                    line = line[1:]
+                line = line.removeprefix(" ")
 
             result.append(_DocLine(token.line + offset, line))
 
@@ -835,22 +832,27 @@ def _function_name_index(header: list[Token]) -> int | None:
         if token.text == "(":
             before = header[index - 1] if index > 0 else None
 
-            if before is not None and (
-                before.kind == "ident"
-                or before.text in {"~"}
-                or header[max(0, index - 2)].text == "operator"
-            ):
-                if before.text not in _TYPE_KEYWORDS and before.text not in {
+            if (
+                before is not None
+                and (
+                    before.kind == "ident"
+                    or before.text in {"~"}
+                    or header[max(0, index - 2)].text == "operator"
+                )
+                and before.text not in _TYPE_KEYWORDS
+                and before.text
+                not in {
                     "alignas",
                     "decltype",
                     "noexcept",
                     "sizeof",
                     "static_assert",
                     "typeof",
-                }:
-                    paren_index = index
+                }
+            ):
+                paren_index = index
 
-                    break
+                break
 
     if paren_index is None:
         return None
@@ -1028,7 +1030,6 @@ class _Checker:
             if index >= end:
                 break
 
-            start_index = index
             index = _split_template_head(self.tokens, index)
 
             if index >= end:
@@ -1054,7 +1055,7 @@ class _Checker:
                 and index + 1 < end
                 and self.tokens[index + 1].kind == "string"
             ):
-                brace, found = _find_top_level(self.tokens, index, end, {"{"})
+                brace, _ = _find_top_level(self.tokens, index, end, {"{"})
 
                 if brace is not None:
                     close = matching_close(self.tokens, brace)

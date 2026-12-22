@@ -10,12 +10,12 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from repo_labels import (
+    SHARED_LABELS,
     ConfigError,
     GitHubClient,
     GitHubError,
     Label,
     LabelConfig,
-    SHARED_LABELS,
     effective_labels,
     load_config,
     main,
@@ -262,9 +262,12 @@ class CommandLineTests(unittest.TestCase):
         stdout = io.StringIO()
         stderr = io.StringIO()
 
-        with mock.patch.dict("os.environ", env or {}, clear=True):
-            with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
-                status = main(argv)
+        with (
+            mock.patch.dict("os.environ", env or {}, clear=True),
+            contextlib.redirect_stdout(stdout),
+            contextlib.redirect_stderr(stderr),
+        ):
+            status = main(argv)
 
         return status, stdout.getvalue(), stderr.getvalue()
 

@@ -85,19 +85,21 @@ def _allow_entry(raw: object) -> AllowEntry:
         raw_path = raw.get("path")
         raw_reason = raw.get("reason", "")
 
-        if not isinstance(raw_path, str) or not raw_path.strip():
+        if not isinstance(raw_path, str):
+            raise TypeError("allowlist entry needs a non-empty path")
+
+        if not raw_path.strip():
             raise ValueError("allowlist entry needs a non-empty path")
 
         if not isinstance(raw_reason, str):
-            raise ValueError("allowlist reason must be a string")
+            raise TypeError("allowlist reason must be a string")
 
         path = raw_path.strip()
         reason = raw_reason.strip()
     else:
-        raise ValueError("allowlist entries must be paths or tables")
+        raise TypeError("allowlist entries must be paths or tables")
 
-    if path.startswith("./"):
-        path = path[2:]
+    path = path.removeprefix("./")
 
     if not path or path.startswith("/") or "\\" in path:
         raise ValueError(f"allowlist path must be repository-relative: {path}")
@@ -125,7 +127,7 @@ def load_config(path: Path) -> Config:
         raise ValueError(f"invalid artifact policy configuration: {error}") from error
 
     if not isinstance(data, dict):
-        raise ValueError("artifact policy configuration must be a TOML table")
+        raise TypeError("artifact policy configuration must be a TOML table")
 
     unexpected_top = sorted(set(data) - {"policy"})
 
@@ -135,7 +137,7 @@ def load_config(path: Path) -> Config:
     section = data.get("policy", {})
 
     if not isinstance(section, dict):
-        raise ValueError("policy must be a TOML table")
+        raise TypeError("policy must be a TOML table")
 
     unknown = sorted(set(section) - POLICY_KEYS)
 
@@ -154,7 +156,7 @@ def load_config(path: Path) -> Config:
     raw_allowlist = section.get("allowlist", [])
 
     if not isinstance(raw_allowlist, list):
-        raise ValueError("policy.allowlist must be a list")
+        raise TypeError("policy.allowlist must be a list")
 
     allowlist = tuple(_allow_entry(item) for item in raw_allowlist)
 
