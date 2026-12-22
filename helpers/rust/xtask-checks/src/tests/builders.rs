@@ -54,8 +54,8 @@ fn plain_derive_with_skip_and_explicit_defaults_passes() {
             path: String,
 
             #[builder(default = true)] on_create: bool,
-            #[builder(default = false)] on_update: bool,
-            #[builder(default = false)] on_event: bool,
+            #[builder(default)] on_update: bool,
+            #[builder(default)] on_event: bool,
             policy: Option<Policy>,
         }",
     )]);
@@ -193,13 +193,13 @@ fn bare_and_owner_defaults_on_fields_and_method_inputs_are_accepted() {
 
              #[builder(default)] policy: Policy,
 
-             #[builder(default = Policy::default())] explicit: Policy,
+             #[builder(default = Policy::strict())] explicit: Policy,
          }
 
          #[bon::bon]
          impl Widget {
              #[builder]
-             pub fn create(#[builder(default)] policy: Policy, value: u32) -> Self { Self { value, policy, explicit: Policy::default() } }
+             pub fn create(#[builder(default)] policy: Policy, value: u32) -> Self { Self { value, policy, explicit: Policy::strict() } }
          }",
     )]);
 

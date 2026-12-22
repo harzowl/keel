@@ -185,8 +185,8 @@ impl TraceOptions {
         #[builder(into, default = DEFAULT_FILTER.to_owned())] default_filter: String,
         #[builder(into, default = DEFAULT_TRACE_FILTER.to_owned())] trace_filter: String,
         #[builder(into)] trace_output: Option<PathBuf>,
-        #[builder(default = TraceSelection::default())] selection: TraceSelection,
-        #[builder(default = Vec::new())] target_groups: Vec<TraceTargetGroup>,
+        #[builder(default)] selection: TraceSelection,
+        #[builder(default)] target_groups: Vec<TraceTargetGroup>,
     ) -> Self {
         Self {
             logging: TraceLogging {
