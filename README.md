@@ -8,6 +8,7 @@ Shared rules, enforcement helpers, reusable CI and bootstrap presets for reposit
 
 - `rules/general/` - language-agnostic rules grouped by concern.
 - `rules/<language>/` - language and toolchain rules.
+- `skills/` - curated general agent skills exposed to consumers through project OpenCode configuration.
 - `helpers/` - shared checks and scripts; the Rust checks, shared runtime crates, Python hygiene scanner, C/C++ checks and shell hooks live here.
 - `.github/workflows/` - reusable GitHub Actions workflows. GitHub requires callable workflows here.
 - `ci/github/` - issue templates, pull request template, composite actions and workflow documentation.

@@ -1,6 +1,6 @@
 This repository is licensed by path:
 
-- `rules/` and prose documentation are licensed under CC-BY-4.0. See `LICENSE-CC-BY-4.0`.
+- `rules/`, `skills/` and prose documentation are licensed under CC-BY-4.0. See `LICENSE-CC-BY-4.0`.
 - `helpers/`, `ci/`, `bootstrap/`, `presets/` and scripts are licensed under MIT. See `LICENSE-MIT`.
 
 Unless a file states otherwise, the license above applies to that path.

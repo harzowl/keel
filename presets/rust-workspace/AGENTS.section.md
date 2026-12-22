@@ -8,7 +8,7 @@ Rules that depend on a fact unique to this repository stay in this repository. A
 
 Before starting work, run `{{REPO_KIT_PATH}}/helpers/shell/repo-kit status`. If the pin is behind upstream `main`, tell the user and offer `{{REPO_KIT_PATH}}/helpers/shell/repo-kit update`. The pre-push hook blocks a stale pin.
 
-Run `tools/check.sh` before committing. The pre-commit hook formats staged files and runs the fast staged check; the pre-push hook runs the full static check and workspace tests. Maintainer pull requests skip hosted check jobs unless the maintainer adds the `ci:run` label; see [`ci.md`]({{REPO_KIT_PATH}}/rules/general/ci.md) for the hosted-check and label rules. Never bypass a hook.
+Run `tools/check.sh` before committing. The pre-commit hook formats staged files and runs the fast staged check; the pre-push hook runs the full static check and workspace tests. Shared workflow skills are exposed through `.opencode/opencode.json` from `{{REPO_KIT_PATH}}/skills`. Maintainer pull requests skip hosted check jobs unless the maintainer adds the `ci:run` label; see [`ci.md`]({{REPO_KIT_PATH}}/rules/general/ci.md) for the hosted-check and label rules. Never bypass a hook.
 
 ## Project-specific rules
 
