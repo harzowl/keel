@@ -1,6 +1,12 @@
 #!/usr/bin/env sh
 set -eu
 
+if [ -z "${IN_NIX_SHELL:-}" ] && [ -z "${REPO_KIT_IN_NIX:-}" ] &&
+    command -v nix >/dev/null 2>&1 && [ -f flake.nix ]; then
+    export REPO_KIT_IN_NIX=1
+    exec nix --extra-experimental-features 'nix-command flakes' develop --command "$0" "$@"
+fi
+
 staged=0
 
 while [ "$#" -gt 0 ]; do
@@ -14,12 +20,6 @@ while [ "$#" -gt 0 ]; do
             ;;
     esac
 done
-
-if [ -z "${IN_NIX_SHELL:-}" ] && [ -z "${REPO_KIT_IN_NIX:-}" ] &&
-    command -v nix >/dev/null 2>&1 && [ -f flake.nix ]; then
-    export REPO_KIT_IN_NIX=1
-    exec nix --extra-experimental-features 'nix-command flakes' develop --command "$0" "$@"
-fi
 
 root=$(git rev-parse --show-toplevel)
 cd "$root"
