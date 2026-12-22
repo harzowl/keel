@@ -84,9 +84,9 @@ def validate_title(title: str) -> list[str]:
 
     if not description:
         errors.append("description is empty")
-    elif _WHITESPACE_RE.match(description):
-        errors.append("description must start with a lowercase letter")
-    elif not _DESCRIPTION_START_RE.match(description):
+    elif _WHITESPACE_RE.match(description) or not _DESCRIPTION_START_RE.match(
+        description
+    ):
         errors.append("description must start with a lowercase letter")
 
     return errors

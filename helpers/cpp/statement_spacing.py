@@ -720,10 +720,7 @@ def _looks_like_declaration(tokens: list[Token]) -> bool:
     if identifiers[0].text in _TYPE_KEYWORDS:
         return True
 
-    if identifiers[-1].text in _TYPE_KEYWORDS:
-        return False
-
-    return True
+    return identifiers[-1].text not in _TYPE_KEYWORDS
 
 
 def _classify(tokens: list[Token]) -> str:

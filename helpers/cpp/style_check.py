@@ -337,10 +337,7 @@ def _function_declaration_context(tokens: list[Token], name_index: int) -> bool:
     if not _previous_allows_function_name(previous):
         return False
 
-    if qualified and previous is not None and previous.kind == "punct":
-        return False
-
-    return True
+    return not (qualified and previous is not None and previous.kind == "punct")
 
 
 def _numbered_parameter_names(path: str, tokens: list[Token]) -> list[Failure]:
@@ -518,9 +515,14 @@ def _struct_layouts(
                     bracket += 1
                 elif text == "]":
                     bracket = max(0, bracket - 1)
-                elif text in {"(", "{"} and bare == 0 and bracket == 0:
-                    break
-                elif text == ";" and bare == 0 and bracket == 0:
+                elif (
+                    text in {"(", "{"}
+                    and bare == 0
+                    and bracket == 0
+                    or text == ";"
+                    and bare == 0
+                    and bracket == 0
+                ):
                     break
 
                 cursor += 1
