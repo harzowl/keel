@@ -1,6 +1,13 @@
 #!/usr/bin/env sh
 set -eu
 
+staged=0
+
+if [ "${1:-}" = "--staged" ]; then
+    staged=1
+    shift
+fi
+
 if [ -z "${IN_NIX_SHELL:-}" ] && [ -z "${REPO_KIT_IN_NIX:-}" ] &&
     command -v nix >/dev/null 2>&1 && [ -f flake.nix ]; then
     export REPO_KIT_IN_NIX=1
@@ -22,15 +29,19 @@ export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$root/target}"
 
 if [ -f xtask/Cargo.toml ]; then
     cargo run --quiet --manifest-path xtask/Cargo.toml -- check
-    cargo clippy --manifest-path xtask/Cargo.toml --all-targets -- -D warnings
+    if [ "$staged" -eq 0 ]; then
+        cargo clippy --manifest-path xtask/Cargo.toml --all-targets -- -D warnings
+    fi
 else
     cargo run --quiet --manifest-path "$path/helpers/rust/xtask-checks/Cargo.toml" -- check --root src
 fi
 
-cargo clippy --workspace --all-targets -- -D warnings
-if [ -f deny.toml ] && command -v cargo-deny >/dev/null 2>&1; then
-    cargo deny check
-fi
-if [ -f Cargo.toml ] && command -v cargo-machete >/dev/null 2>&1; then
-    cargo machete
+if [ "$staged" -eq 0 ]; then
+    cargo clippy --workspace --all-targets -- -D warnings
+    if [ -f deny.toml ] && command -v cargo-deny >/dev/null 2>&1; then
+        cargo deny check
+    fi
+    if [ -f Cargo.toml ] && command -v cargo-machete >/dev/null 2>&1; then
+        cargo machete
+    fi
 fi
