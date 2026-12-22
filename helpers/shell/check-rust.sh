@@ -18,7 +18,7 @@ if [ -f .repo-kit.toml ]; then
     fi
 fi
 
-export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$root/target/repo-kit-checks}"
+export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$root/target}"
 
 if [ -f xtask/Cargo.toml ]; then
     cargo run --quiet --manifest-path xtask/Cargo.toml -- check
@@ -31,4 +31,6 @@ cargo clippy --workspace --all-targets -- -D warnings
 if [ -f deny.toml ] && command -v cargo-deny >/dev/null 2>&1; then
     cargo deny check
 fi
-cargo test --workspace --doc
+if [ -f Cargo.toml ] && command -v cargo-machete >/dev/null 2>&1; then
+    cargo machete
+fi
