@@ -40,5 +40,6 @@ jobs:
       contents: read
     uses: harzowl/repo-kit/.github/workflows/tests.yml@{{REPO_KIT_REF}}
     with:
-      test_command: cargo test --workspace
+      install_nextest: true
+      test_command: cargo nextest run --workspace
       doc_test_command: cargo test --workspace --doc

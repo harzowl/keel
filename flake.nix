@@ -39,13 +39,16 @@
         {
           default = pkgs.mkShell {
             packages = with pkgs; [
+              cargo-machete
               nixfmt
               prettier
               (python3.withPackages (ps: [ ps.mistune ]))
               ruff
+              shellcheck
               shfmt
               stdenv.cc
               taplo
+              typos
               rust
             ];
           };

@@ -1,0 +1,5 @@
+[default.extend-words]
+sav = "sav"
+
+[default.extend-identifiers]
+NAM0 = "NAM0"

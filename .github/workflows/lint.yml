@@ -19,8 +19,12 @@ on:
         description: Install cargo-deny before running the lint command
         type: boolean
         default: false
+      install_cargo_machete:
+        description: Install cargo-machete before running the lint command
+        type: boolean
+        default: false
       install_format_tools:
-        description: Install the pinned formatters for a lint command that checks formatting
+        description: Install the pinned formatters and static tools for a lint command
         type: boolean
         default: true
 
@@ -54,9 +58,14 @@ jobs:
           tool: cargo-deny
 
       - uses: taiki-e/install-action@v2
+        if: ${{ inputs.install_cargo_machete }}
+        with:
+          tool: cargo-machete@0.10.1
+
+      - uses: taiki-e/install-action@v2
         if: ${{ inputs.install_format_tools }}
         with:
-          tool: taplo@0.10.0,shfmt@3.15.0
+          tool: taplo@0.10.0,shfmt@3.15.0,shellcheck@0.11.0,typos@1.46.3
 
       - name: Install Ruff and Prettier
         if: ${{ inputs.install_format_tools }}

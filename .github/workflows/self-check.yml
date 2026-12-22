@@ -29,7 +29,7 @@ jobs:
 
       - uses: taiki-e/install-action@v2
         with:
-          tool: taplo@0.10.0,shfmt@3.15.0
+          tool: taplo@0.10.0,shfmt@3.15.0,shellcheck@0.11.0,typos@1.46.3,cargo-machete@0.10.1
 
       - name: Install Ruff, Mistune and Prettier
         run: |
