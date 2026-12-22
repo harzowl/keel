@@ -184,7 +184,7 @@ fn hand_written_consuming_with_methods_are_reported() {
 }
 
 #[test]
-fn bare_defaults_on_fields_and_method_inputs_are_reported() {
+fn bare_and_owner_defaults_on_fields_and_method_inputs_are_accepted() {
     let failures = scan(&[(
         "crates/app/src/widget.rs",
         "#[derive(bon::Builder)]
@@ -203,11 +203,32 @@ fn bare_defaults_on_fields_and_method_inputs_are_reported() {
          }",
     )]);
 
-    assert_eq!(failures.len(), 2, "{failures:?}");
+    assert!(failures.is_empty(), "{failures:?}");
+}
+
+#[test]
+fn explicit_default_default_is_reported() {
+    let failures = scan(&[(
+        "crates/app/src/widget.rs",
+        "#[derive(bon::Builder)]
+         pub struct Widget {
+             #[builder(default = Default::default())] policy: Policy,
+
+             #[builder(default = std::default::Default::default())] explicit: Policy,
+         }
+
+         #[bon::bon]
+         impl Widget {
+             #[builder]
+             pub fn create(#[builder(default = Default::default())] policy: Policy, value: u32) -> Self { Self { value, policy } }
+         }",
+    )]);
+
+    assert_eq!(failures.len(), 3, "{failures:?}");
     assert!(
         failures
             .iter()
-            .all(|failure| failure.contains("bare #[builder(default)]"))
+            .all(|failure| failure.contains("explicit #[builder(default = Default::default())]"))
     );
 }
 
@@ -261,7 +282,7 @@ fn constructor_body_unwrap_or_and_map_or_defaults_are_reported() {
 }
 
 #[test]
-fn bare_default_on_method_builder_parameter_is_reported() {
+fn bare_default_on_method_builder_parameter_is_accepted() {
     let failures = scan(&[(
         "crates/app/src/widget.rs",
         "#[bon::bon]
@@ -271,8 +292,7 @@ fn bare_default_on_method_builder_parameter_is_reported() {
          }",
     )]);
 
-    assert_eq!(failures.len(), 1, "{failures:?}");
-    assert_contains(&failures, "bare #[builder(default)]");
+    assert!(failures.is_empty(), "{failures:?}");
 }
 
 #[test]

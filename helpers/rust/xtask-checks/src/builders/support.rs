@@ -7,13 +7,13 @@ use syn::{
     Attribute, Expr, FnArg, Meta, Pat, Receiver, ReceiverKind, ReturnType, Token, Type, Visibility,
 };
 
-/// Human-readable bare-default message.
-pub(super) fn bare_default_message() -> &'static str {
-    "bare #[builder(default)] hides Default::default(); use #[builder(default = <owner expression>)]"
+/// Human-readable explicit-Default message.
+pub(super) fn explicit_default_message() -> &'static str {
+    "explicit #[builder(default = Default::default())] duplicates the field default; use bare #[builder(default)]"
 }
 
-/// Finds a bare `default` inside a `#[builder(...)]` attribute.
-pub(super) fn bare_default(attr: &Attribute) -> Option<proc_macro2::Span> {
+/// Finds an explicit `Default::default()` inside a `#[builder(...)]` attribute.
+pub(super) fn explicit_default_default(attr: &Attribute) -> Option<proc_macro2::Span> {
     if !path_ends_with(attr.path(), "builder") {
         return None;
     }
@@ -25,8 +25,27 @@ pub(super) fn bare_default(attr: &Attribute) -> Option<proc_macro2::Span> {
     let parsed = parser.parse2(list.tokens.clone()).ok()?;
 
     for meta in parsed {
-        if matches!(&meta, Meta::Path(path) if path_ends_with(path, "default")) {
-            return Some(meta.span());
+        let Meta::NameValue(name_value) = meta else {
+            continue;
+        };
+
+        if !path_ends_with(&name_value.path, "default") {
+            continue;
+        }
+
+        let Expr::Call(call) = &name_value.value else {
+            continue;
+        };
+        let Expr::Path(path) = call.func.as_ref() else {
+            continue;
+        };
+        let segments: Vec<_> = path.path.segments.iter().collect();
+        let is_default_default = segments.len() >= 2
+            && segments[segments.len() - 1].ident == "default"
+            && segments[segments.len() - 2].ident == "Default";
+
+        if is_default_default && call.args.is_empty() {
+            return Some(name_value.span());
         }
     }
 

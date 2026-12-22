@@ -13,8 +13,8 @@ use crate::Config;
 use crate::api::item_attributes;
 use crate::tokens::{has_test_attribute, is_test_support};
 use support::{
-    bare_default, bare_default_message, consuming_self, derives, has_attribute, is_public,
-    path_ends_with, receiver, returns_constructor, returns_self, type_ident,
+    consuming_self, derives, explicit_default_default, explicit_default_message, has_attribute,
+    is_public, path_ends_with, receiver, returns_constructor, returns_self, type_ident,
 };
 
 /// One builder failure ready for the main source checker.
@@ -156,27 +156,27 @@ impl Scanner {
         }
     }
 
-    /// Checks field builder attributes for bare defaults.
+    /// Checks field builder attributes for explicit Default::default() defaults.
     fn fields<'a>(&mut self, path: &Path, fields: impl IntoIterator<Item = &'a Field>) {
         for field in fields {
-            self.bare_defaults(path, &field.attrs);
+            self.explicit_defaults(path, &field.attrs);
         }
     }
 
-    /// Records one bare-default failure.
-    fn record_bare_default(&mut self, path: &Path, span: proc_macro2::Span) {
+    /// Records one explicit-Default failure.
+    fn record_explicit_default(&mut self, path: &Path, span: proc_macro2::Span) {
         self.failures.push(Failure {
             path: path.to_path_buf(),
             line: span.start().line,
-            message: bare_default_message().to_string(),
+            message: explicit_default_message().to_string(),
         });
     }
 
-    /// Reports every bare builder default in an attribute list.
-    fn bare_defaults(&mut self, path: &Path, attrs: &[Attribute]) {
+    /// Reports every explicit Default::default() in an attribute list.
+    fn explicit_defaults(&mut self, path: &Path, attrs: &[Attribute]) {
         for attr in attrs {
-            if let Some(span) = bare_default(attr) {
-                self.record_bare_default(path, span);
+            if let Some(span) = explicit_default_default(attr) {
+                self.record_explicit_default(path, span);
             }
         }
     }
@@ -220,7 +220,7 @@ impl Scanner {
     fn impl_method(&mut self, path: &Path, owner: &str, method: &ImplItemFn) {
         for input in &method.sig.inputs {
             if let FnArg::Typed(argument) = input {
-                self.bare_defaults(path, &argument.attrs);
+                self.explicit_defaults(path, &argument.attrs);
             }
         }
 
