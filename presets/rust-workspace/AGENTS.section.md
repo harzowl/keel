@@ -8,7 +8,7 @@ Rules that depend on a fact unique to this repository stay in this repository. A
 
 Before starting work, run `{{REPO_KIT_PATH}}/helpers/shell/repo-kit status`. If the pin is behind upstream `main`, tell the user and offer `{{REPO_KIT_PATH}}/helpers/shell/repo-kit update`. The pre-push hook blocks a stale pin.
 
-Run `tools/check.sh` before committing. Maintainer pull requests skip hosted check jobs unless the maintainer adds the `ci:run` label; see [`ci.md`]({{REPO_KIT_PATH}}/rules/general/ci.md) for the hosted-check and label rules. Never bypass a hook.
+Run `tools/check.sh` before committing; the pre-push hook runs the full workspace tests. Maintainer pull requests skip hosted check jobs unless the maintainer adds the `ci:run` label; see [`ci.md`]({{REPO_KIT_PATH}}/rules/general/ci.md) for the hosted-check and label rules. Never bypass a hook.
 
 ## Project-specific rules
 
