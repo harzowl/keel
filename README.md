@@ -94,7 +94,7 @@ From the root of a consumer repository, run the bootstrap script from a checkout
 bash path/to/repo-kit/bootstrap/bootstrap.sh rust-workspace
 ```
 
-Bootstrap adds this repository as a submodule at `docs/repo-kit`, writes the managed `AGENTS.md` section, creates missing preset templates and hooks, sets `core.hooksPath` only when the repository does not already configure it and creates `.repo-kit.toml` recording the preset, template variables, generated files and local hook paths. Created and existing template files are recorded as repository-owned after bootstrap; shared executable checks stay in the pinned submodule, so only config, thin shims and pins remain in the consumer.
+Bootstrap adds this repository as a submodule at `docs/repo-kit`, writes the managed `AGENTS.md` section, creates missing preset templates and hooks, sets `core.hooksPath` only when the repository does not already configure it and creates `.repo-kit.toml` recording the preset, template variables, generated files and local hook paths. The generated `.opencode/opencode.json` includes shared skills, remote MCP servers and local MCP servers whose commands are available during bootstrap. Created and existing template files are recorded as repository-owned after bootstrap; shared executable checks stay in the pinned submodule, so only config, thin shims and pins remain in the consumer.
 
 Rules are edited in this repository. A consumer session that finds a general rule adds it here and updates its pin; see `rules/general/rule-placement.md`.
 
