@@ -4,6 +4,11 @@ set -eu
 root=$(git rev-parse --show-toplevel)
 cd "$root"
 
+if git rev-parse --verify --quiet MERGE_HEAD >/dev/null; then
+    echo "keel: merge commits are disabled; rebase instead" >&2
+    exit 1
+fi
+
 if [ -z "${IN_NIX_SHELL:-}" ] && command -v nix >/dev/null 2>&1 && [ -f flake.nix ]; then
     exec nix --extra-experimental-features 'nix-command flakes' develop --command "$0" "$@"
 fi

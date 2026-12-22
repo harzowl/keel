@@ -37,7 +37,7 @@
 ## Pull requests
 
 - Pull request titles use the Conventional Commit header form `type(scope): description`: one of the allowed types, an optional lowercase scope naming the area, and a concise description that starts with a lowercase letter. Keep the title within 72 characters. Use the same types as branches and commits: `build`, `chore`, `ci`, `docs`, `feat`, `fix`, `perf`, `refactor`, `research`, `style`, `test`. Examples: `feat(host): add game setting console commands`, `fix(render): prevent cloud layers from being frustum-culled`, `docs: document review rules`. The shared `pr-title` workflow validates every pull request title, including title edits.
-- Open a pull request and continue with independent work. Merge with a rebase merge, never a squash or merge commit.
+- Open a pull request and continue with independent work. Merge with a rebase merge, never a squash or merge commit. Local merge commits are rejected by the generated `pre-merge-commit` hook and the pre-commit guard when `MERGE_HEAD` exists; rebase branches instead. Set `pull.rebase = true` and `merge.ff = only` in the local Git configuration.
 - Do not wait on CI with sleep loops. Continue with independent work; the harness reports completion.
 - Merge when the local check has passed and, if hosted checks were requested with `ci:run`, when those checks pass. A pull request that closes an issue is merged only when the issue's done condition is met. A partial pull request says `Part of #<issue>` and leaves the issue open.
 - Auto-merge is disabled; merge the pull request yourself once the checks are green.

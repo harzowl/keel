@@ -76,6 +76,27 @@ class KeelLifecycleTests(unittest.TestCase):
             self.assertTrue((repo / ".githooks" / "pre-commit").exists())
             self.assertTrue((repo / ".githooks" / "pre-push").exists())
 
+            pre_merge = repo / ".githooks" / "pre-merge-commit"
+
+            self.assertTrue(pre_merge.exists())
+            self.assertTrue(os.access(pre_merge, os.X_OK))
+            self.assertIn("rebase", pre_merge.read_text(encoding="utf-8"))
+            self.assertIn(
+                "MERGE_HEAD",
+                (repo / ".githooks" / "pre-commit").read_text(encoding="utf-8"),
+            )
+
+            merge_hook = subprocess.run(
+                [str(pre_merge)],
+                cwd=repo,
+                text=True,
+                capture_output=True,
+                check=False,
+            )
+
+            self.assertNotEqual(merge_hook.returncode, 0)
+            self.assertIn("rebase", merge_hook.stderr)
+
             check = run_keel(repo, "check", "--color", "never")
 
             self.assertEqual(check.returncode, 0, check.stdout + check.stderr)
