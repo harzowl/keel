@@ -125,7 +125,7 @@ fn naming_rules_reject_owner_prefixed_members() {
 
 /// Runs the repository checks over one synthetic source file.
 fn check_fixture(label: &str, content: &str) -> crate::CheckReport {
-    let fixture = std::env::temp_dir().join(format!("repo-kit-{label}-{}", std::process::id()));
+    let fixture = std::env::temp_dir().join(format!("keel-{label}-{}", std::process::id()));
 
     std::fs::create_dir_all(fixture.join("src")).expect("create fixture root");
     std::fs::write(fixture.join("src").join("sample.rs"), content).expect("write fixture");

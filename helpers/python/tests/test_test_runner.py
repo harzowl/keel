@@ -21,7 +21,7 @@ class TestRunnerTests(unittest.TestCase):
 
     def run_helper(self, root: Path) -> subprocess.CompletedProcess[str]:
         environment = os.environ.copy()
-        environment["REPO_KIT_IN_NIX"] = "1"
+        environment["KEEL_IN_NIX"] = "1"
 
         return subprocess.run(
             [str(TEST_HELPER)],
@@ -38,7 +38,7 @@ class TestRunnerTests(unittest.TestCase):
 
             self.init_repository(root)
 
-            hooks = root / ".repo-kit" / "tests.d"
+            hooks = root / ".keel" / "tests.d"
 
             hooks.mkdir(parents=True)
 
@@ -66,7 +66,7 @@ class TestRunnerTests(unittest.TestCase):
 
             self.init_repository(root)
 
-            hooks = root / ".repo-kit" / "tests.d"
+            hooks = root / ".keel" / "tests.d"
 
             hooks.mkdir(parents=True)
 

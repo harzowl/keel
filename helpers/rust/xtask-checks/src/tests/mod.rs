@@ -421,10 +421,8 @@ fn config_toml_rejects_unknown_keys_and_bad_syntax() {
 
 #[test]
 fn config_load_uses_defaults_for_missing_file_and_reads_existing_file() {
-    let missing = std::env::temp_dir().join(format!(
-        "repo-kit-missing-config-{}.toml",
-        std::process::id()
-    ));
+    let missing =
+        std::env::temp_dir().join(format!("keel-missing-config-{}.toml", std::process::id()));
 
     let loaded = Config::load(&missing).expect("missing file falls back to defaults");
 
@@ -433,10 +431,8 @@ fn config_load_uses_defaults_for_missing_file_and_reads_existing_file() {
         Config::default().max_function_lines
     );
 
-    let existing = std::env::temp_dir().join(format!(
-        "repo-kit-existing-config-{}.toml",
-        std::process::id()
-    ));
+    let existing =
+        std::env::temp_dir().join(format!("keel-existing-config-{}.toml", std::process::id()));
     std::fs::write(&existing, "max_function_lines = 12\n").expect("write config");
 
     let loaded = Config::load(&existing).expect("existing file loads");

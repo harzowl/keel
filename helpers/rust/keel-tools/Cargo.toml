@@ -1,0 +1,44 @@
+[package]
+name = "keel-tools"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+license = "MIT"
+repository = "https://github.com/harzowl/keel"
+description = "Shared configuration and trace runtime crates."
+
+[dependencies]
+bon = "3.11.0"
+clap = { version = "4.5", features = ["derive", "env", "string"] }
+etcetera = "0.11"
+keel-tools-derive = { version = "0.1.0", path = "../keel-tools-derive" }
+serde = { version = "1", features = ["derive"] }
+strsim = "0.11"
+thiserror = "2.0.21"
+time = "0.3"
+toml = "0.8"
+toml_edit = "0.22"
+tracing = "0.1"
+tracing-appender = "0.2"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+
+[dev-dependencies]
+serial_test = "3"
+temp-env = "0.3"
+tempfile = "3"
+trybuild = "1"
+
+[lints.rust]
+unsafe_code = "deny"
+missing_docs = "deny"
+
+[lints.rustdoc]
+broken_intra_doc_links = "deny"
+private_intra_doc_links = "deny"
+unescaped_backticks = "deny"
+
+[lints.clippy]
+all = "deny"
+dbg_macro = "deny"
+todo = "deny"
+unwrap_used = "deny"

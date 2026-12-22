@@ -1,0 +1,15 @@
+name: Outdated keel pin
+
+on:
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  outdated:
+    name: Outdated
+    uses: harzowl/keel/.github/workflows/outdated.yml@{{KEEL_REF}}

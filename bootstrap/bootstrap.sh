@@ -8,8 +8,8 @@ fi
 
 preset=$1
 shift
-submodule_path=docs/repo-kit
-url=https://github.com/harzowl/repo-kit.git
+submodule_path=docs/keel
+url=https://github.com/harzowl/keel.git
 
 while [ "$#" -gt 0 ]; do
     case "$1" in
@@ -66,7 +66,7 @@ rev=$(git -C "$submodule_path" rev-parse HEAD)
 section_tmp=$(mktemp)
 trap 'rm -f "$section_tmp" "$repo_owned_tmp"' EXIT HUP INT TERM
 
-sed "s|{{REPO_KIT_REF}}|$rev|g; s|{{REPO_KIT_PATH}}|$submodule_path|g" \
+sed "s|{{KEEL_REF}}|$rev|g; s|{{KEEL_PATH}}|$submodule_path|g" \
     "$preset_dir/AGENTS.section.md" >"$section_tmp"
 python3 "$script_dir/merge_agents.py" "$target/AGENTS.md" "$section_tmp"
 
@@ -90,7 +90,7 @@ copy_template() {
     elif [ "$rel" = ".opencode/opencode.json" ]; then
         python3 "$script_dir/render_opencode.py" "$source" "$dest" "$submodule_path"
     else
-        sed "s|{{REPO_KIT_REF}}|$rev|g; s|{{REPO_KIT_PATH}}|$submodule_path|g" \
+        sed "s|{{KEEL_REF}}|$rev|g; s|{{KEEL_PATH}}|$submodule_path|g" \
             "$source" >"$dest"
     fi
     if [ -x "$source" ]; then
@@ -131,7 +131,7 @@ for source in "$repo_root/helpers/shell/hooks"/*; do
         continue
     fi
     mkdir -p "$target/.githooks"
-    sed "s|{{REPO_KIT_REF}}|$rev|g; s|{{REPO_KIT_PATH}}|$submodule_path|g" \
+    sed "s|{{KEEL_REF}}|$rev|g; s|{{KEEL_PATH}}|$submodule_path|g" \
         "$source" >"$dest"
     if [ -x "$source" ]; then
         chmod +x "$dest"
@@ -173,7 +173,7 @@ if [ "$current_hooks" != ".githooks" ]; then
     fi
 fi
 
-if [ ! -f "$target/.repo-kit.toml" ]; then
+if [ ! -f "$target/.keel.toml" ]; then
     python3 "$submodule_path/helpers/python/template_sync.py" init \
         --root "$target" \
         --preset "$preset" \
@@ -181,10 +181,10 @@ if [ ! -f "$target/.repo-kit.toml" ]; then
         --revision "$rev" \
         --languages "$languages" \
         --repo-owned-file "$repo_owned_tmp"
-    echo "created .repo-kit.toml"
+    echo "created .keel.toml"
 else
     python3 "$submodule_path/helpers/python/template_sync.py" sync --root "$target"
 fi
 
-echo "repo-kit bootstrap complete for preset '$preset' at $rev"
+echo "keel bootstrap complete for preset '$preset' at $rev"
 echo "review and commit the new files and submodule pointer"

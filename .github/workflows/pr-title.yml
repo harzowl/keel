@@ -6,7 +6,7 @@ on:
       script_path:
         description: Path to the pull request title validator
         type: string
-        default: "docs/repo-kit/helpers/python/pr_title.py"
+        default: "docs/keel/helpers/python/pr_title.py"
 
 permissions:
   contents: read

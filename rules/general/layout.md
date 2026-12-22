@@ -14,4 +14,4 @@ Test directories follow the same domain grouping as the code they test. Do not s
 
 ## Enforcement
 
-The shared xtask check warns when a directory exceeds the direct source-file budget, fails on numbered sibling chunks, and honors configured exemptions. Sane defaults live in repo-kit; override `directory_layout_budget`, `directory_layout_extensions`, `directory_layout_exempt_prefixes` or `check_directory_layout` in `xtask.toml` only when a repository needs different values.
+The shared xtask check warns when a directory exceeds the direct source-file budget, fails on numbered sibling chunks, and honors configured exemptions. Sane defaults live in keel; override `directory_layout_budget`, `directory_layout_extensions`, `directory_layout_exempt_prefixes` or `check_directory_layout` in `xtask.toml` only when a repository needs different values.

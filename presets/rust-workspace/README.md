@@ -5,7 +5,7 @@ Preset for a workspace with Rust, Python and C/C++ tooling, shell helpers and an
 Bootstrap detects languages from the repository's tracked and untracked non-ignored files, then renders the dev shell from that result. It adds:
 
 - `tools/format.sh` and `tools/check.sh` wrappers that call the shared helpers;
-- `.githooks/pre-commit` and `.githooks/pre-push`, including the blocking repo-kit pin check and the shared pre-push test runner;
+- `.githooks/pre-commit` and `.githooks/pre-push`, including the blocking keel pin check and the shared pre-push test runner;
 - PR workflow callers for format, lint, tests and title validation plus the weekly outdated-pin and label-reconciliation callers;
 - project OpenCode configuration that exposes the shared `skills/` directory, remote documentation MCP servers and local MCP servers whose commands exist during bootstrap;
 - generic issue templates, formatter and editor configuration;
@@ -19,4 +19,4 @@ Language-specific files are added only when their markers are present:
 
 The tests workflow is omitted for C/C++ and Python until the repository has a test command, because guessing one would document behaviour that does not exist.
 
-Bootstrap records the preset, detected languages, generated files and local hook paths in `.repo-kit.toml`; generated files are handed over to repository ownership after creation. Preset wrappers such as `tools/check.sh`, `tools/format.sh`, `tools/check-rust.sh` and hooks are thin shims over `docs/repo-kit/helpers/...`; repository-specific steps belong in `.repo-kit/checks.d/*.sh` or the manifest configuration; optional custom pre-push tests belong in `.repo-kit/tests.d/*.sh`. Shared executable logic stays in the pinned submodule; `repo-kit update` advances the pin, updates reusable workflow refs and refreshes the managed `AGENTS.md` block. Legacy manifests may still list managed files for sync, but new bootstraps do not copy synchronized templates into the consumer.
+Bootstrap records the preset, detected languages, generated files and local hook paths in `.keel.toml`; generated files are handed over to repository ownership after creation. Preset wrappers such as `tools/check.sh`, `tools/format.sh`, `tools/check-rust.sh` and hooks are thin shims over `docs/keel/helpers/...`; repository-specific steps belong in `.keel/checks.d/*.sh` or the manifest configuration; optional custom pre-push tests belong in `.keel/tests.d/*.sh`. Shared executable logic stays in the pinned submodule; `keel update` advances the pin, updates reusable workflow refs and refreshes the managed `AGENTS.md` block. Legacy manifests may still list managed files for sync, but new bootstraps do not copy synchronized templates into the consumer.

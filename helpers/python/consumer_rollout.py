@@ -20,11 +20,11 @@ from pathlib import Path
 from typing import Any
 
 DEFAULT_OWNER = "harzowl"
-DEFAULT_SOURCE = "harzowl/repo-kit"
-SUBMODULE_PATHS = ("docs/repo-kit", "docs/agent-rules")
+DEFAULT_SOURCE = "harzowl/keel"
+SUBMODULE_PATHS = ("docs/keel", "docs/agent-rules")
 SKIPPED_DIRECTORIES = {".git", "target", "__pycache__", ".ruff_cache", "node_modules"}
 WORKFLOW_PATTERN = re.compile(
-    r"harzowl/(?:repo-kit|agent-rules)/\.github/workflows/([^@\s]+)@([0-9a-f]{40})"
+    r"harzowl/(?:keel|agent-rules)/\.github/workflows/([^@\s]+)@([0-9a-f]{40})"
 )
 NOT_APPLICABLE_PATTERN = re.compile(r"not[- ]applicable", re.IGNORECASE)
 
@@ -58,7 +58,7 @@ class GitHubClient:
         url = f"{self._api_url}{path}"
         headers = {
             "Accept": "application/vnd.github+json",
-            "User-Agent": "repo-kit-consumer-rollout",
+            "User-Agent": "keel-consumer-rollout",
             "X-GitHub-Api-Version": "2022-11-28",
         }
 
@@ -604,7 +604,7 @@ def main(argv: list[str] | None = None) -> int:
     )
 
     consumers_parser.add_argument(
-        "--owner", default=os.environ.get("REPO_KIT_OWNER", DEFAULT_OWNER)
+        "--owner", default=os.environ.get("KEEL_OWNER", DEFAULT_OWNER)
     )
     consumers_parser.add_argument("--source", default=DEFAULT_SOURCE)
     consumers_parser.add_argument("--api-url", default=None)
@@ -623,7 +623,7 @@ def main(argv: list[str] | None = None) -> int:
 
     check_parser.add_argument("--issue", type=int, required=True)
     check_parser.add_argument(
-        "--owner", default=os.environ.get("REPO_KIT_OWNER", DEFAULT_OWNER)
+        "--owner", default=os.environ.get("KEEL_OWNER", DEFAULT_OWNER)
     )
     check_parser.add_argument("--source", default=DEFAULT_SOURCE)
     check_parser.add_argument("--api-url", default=None)
@@ -654,7 +654,7 @@ def main(argv: list[str] | None = None) -> int:
             consumers = discover_consumers(client, args.owner, args.source)
             upstream = upstream_main(client, args.source)
         except GitHubError as error:
-            print(f"repo-kit: {error}", file=sys.stderr)
+            print(f"keel: {error}", file=sys.stderr)
 
             return 2
 
@@ -681,7 +681,7 @@ def main(argv: list[str] | None = None) -> int:
         try:
             patterns = [re.compile(pattern) for pattern in args.pattern]
         except re.error as error:
-            print(f"repo-kit: invalid pattern: {error}", file=sys.stderr)
+            print(f"keel: invalid pattern: {error}", file=sys.stderr)
 
             return 2
 
@@ -695,7 +695,7 @@ def main(argv: list[str] | None = None) -> int:
         consumers = discover_consumers(client, args.owner, args.source)
         statuses = rollout_statuses(client, consumers, args.issue, args.source)
     except GitHubError as error:
-        print(f"repo-kit: {error}", file=sys.stderr)
+        print(f"keel: {error}", file=sys.stderr)
 
         return 2
 

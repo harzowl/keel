@@ -323,7 +323,7 @@ fn builder_config_defaults_on_and_allows_disable_and_exemptions() {
 
 #[test]
 fn shared_check_runs_builder_rules_by_default_and_honors_disable() {
-    let root = std::env::temp_dir().join(format!("repo-kit-builder-gate-{}", std::process::id()));
+    let root = std::env::temp_dir().join(format!("keel-builder-gate-{}", std::process::id()));
     let source_dir = root.join("src");
     std::fs::create_dir_all(&source_dir).expect("create fixture root");
     std::fs::write(

@@ -1,27 +1,27 @@
 {
   "$schema": "https://opencode.ai/config.json",
-  "skills": ["{{REPO_KIT_PATH}}/skills"],
+  "skills": ["{{KEEL_PATH}}/skills"],
   "mcp": {
     "servers": {
       "audio-intelligence": {
         "type": "local",
         "command": ["audio-mcp"],
-        "x-repo-kit-requires": "audio-mcp"
+        "x-keel-requires": "audio-mcp"
       },
       "bevy-brp": {
         "type": "local",
         "command": ["bevy_brp_mcp"],
-        "x-repo-kit-requires": "bevy_brp_mcp"
+        "x-keel-requires": "bevy_brp_mcp"
       },
       "bevy-fairy": {
         "type": "local",
         "command": ["bevy-fairy", "--stdio"],
-        "x-repo-kit-requires": "bevy-fairy"
+        "x-keel-requires": "bevy-fairy"
       },
       "codebase-memory": {
         "type": "local",
         "command": ["codebase-memory-mcp"],
-        "x-repo-kit-requires": "codebase-memory-mcp"
+        "x-keel-requires": "codebase-memory-mcp"
       },
       "context7": {
         "type": "remote",
@@ -34,7 +34,7 @@
       "dap": {
         "type": "local",
         "command": ["dap-mcp-server"],
-        "x-repo-kit-requires": "dap-mcp-server"
+        "x-keel-requires": "dap-mcp-server"
       },
       "deepwiki": {
         "type": "remote",
@@ -43,12 +43,12 @@
       "nixos": {
         "type": "local",
         "command": ["mcp-nixos"],
-        "x-repo-kit-requires": "mcp-nixos"
+        "x-keel-requires": "mcp-nixos"
       },
       "talkthrough": {
         "type": "local",
         "command": ["talkthrough-mcp"],
-        "x-repo-kit-requires": "talkthrough-mcp"
+        "x-keel-requires": "talkthrough-mcp"
       }
     }
   }

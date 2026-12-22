@@ -64,7 +64,7 @@ class TemplateSyncTests(unittest.TestCase):
 
         (templates / "tools").mkdir(parents=True)
         (templates / "tools" / "check.sh").write_text(
-            "check v1 {{REPO_KIT_REF}} {{REPO_KIT_PATH}}\n", encoding="utf-8"
+            "check v1 {{KEEL_REF}} {{KEEL_PATH}}\n", encoding="utf-8"
         )
         (templates / "tools" / "keep.sh").write_text("keep v1\n", encoding="utf-8")
         (templates / "tools" / "merge.sh").write_text(
@@ -74,14 +74,14 @@ class TemplateSyncTests(unittest.TestCase):
             "one\ntwo\nthree\n", encoding="utf-8"
         )
         (self.kit / "presets" / PRESET / "AGENTS.section.md").write_text(
-            "<!-- repo-kit:start -->\n## Shared v1\n<!-- repo-kit:end -->\n",
+            "<!-- keel:start -->\n## Shared v1\n<!-- keel:end -->\n",
             encoding="utf-8",
         )
 
         self.rev1 = commit(self.kit, "v1")
 
         (templates / "tools" / "check.sh").write_text(
-            "check v2 {{REPO_KIT_REF}} {{REPO_KIT_PATH}}\n", encoding="utf-8"
+            "check v2 {{KEEL_REF}} {{KEEL_PATH}}\n", encoding="utf-8"
         )
         (templates / "tools" / "new.sh").write_text("new file\n", encoding="utf-8")
         (templates / "tools" / "merge.sh").write_text(
@@ -91,7 +91,7 @@ class TemplateSyncTests(unittest.TestCase):
             "one\ntwo changed\nthree\n", encoding="utf-8"
         )
         (self.kit / "presets" / PRESET / "AGENTS.section.md").write_text(
-            "<!-- repo-kit:start -->\n## Shared v2\n<!-- repo-kit:end -->\n",
+            "<!-- keel:start -->\n## Shared v2\n<!-- keel:end -->\n",
             encoding="utf-8",
         )
 
@@ -99,7 +99,7 @@ class TemplateSyncTests(unittest.TestCase):
 
         init_repo(self.consumer)
 
-        submodule = self.consumer / "docs" / "repo-kit"
+        submodule = self.consumer / "docs" / "keel"
 
         git(self.root, "clone", "-q", str(self.kit), str(submodule))
         git(submodule, "checkout", "-q", self.rev2)
@@ -109,7 +109,7 @@ class TemplateSyncTests(unittest.TestCase):
         """Write an initial consumer state synced to revision one."""
         manifest = template_sync.Manifest(
             preset=PRESET,
-            submodule_path="docs/repo-kit",
+            submodule_path="docs/keel",
             synced_ref=self.rev1,
             languages=["rust"],
             managed=[
@@ -125,7 +125,7 @@ class TemplateSyncTests(unittest.TestCase):
         template_sync.write_manifest(self.consumer, manifest)
         (self.consumer / "tools").mkdir()
         (self.consumer / "tools" / "check.sh").write_text(
-            f"check v1 {self.rev1} docs/repo-kit\n", encoding="utf-8"
+            f"check v1 {self.rev1} docs/keel\n", encoding="utf-8"
         )
         (self.consumer / "tools" / "keep.sh").write_text("keep v1\n", encoding="utf-8")
         (self.consumer / "tools" / "merge.sh").write_text(
@@ -135,7 +135,7 @@ class TemplateSyncTests(unittest.TestCase):
             "one\ntwo\nthree\n", encoding="utf-8"
         )
         (self.consumer / "AGENTS.md").write_text(
-            "# Entry\n\n<!-- repo-kit:start -->\n## Shared v1\n<!-- repo-kit:end -->\n\nTail\n",
+            "# Entry\n\n<!-- keel:start -->\n## Shared v1\n<!-- keel:end -->\n\nTail\n",
             encoding="utf-8",
         )
 
@@ -143,7 +143,7 @@ class TemplateSyncTests(unittest.TestCase):
 
         workflows.mkdir(parents=True)
         (workflows / "ci.yml").write_text(
-            f"uses: harzowl/repo-kit/.github/workflows/format.yml@{self.rev1}\n",
+            f"uses: harzowl/keel/.github/workflows/format.yml@{self.rev1}\n",
             encoding="utf-8",
         )
         commit(self.consumer, "initial")
@@ -172,7 +172,7 @@ class TemplateSyncTests(unittest.TestCase):
         self.assertIn("AGENTS.md", result.updated)
         self.assertEqual(result.conflicted, [])
         self.assertIn(
-            f"check v2 {self.rev2} docs/repo-kit",
+            f"check v2 {self.rev2} docs/keel",
             (self.consumer / "tools" / "check.sh").read_text(encoding="utf-8"),
         )
         self.assertTrue((self.consumer / "tools" / "new.sh").exists())
@@ -263,7 +263,7 @@ class TemplateSyncTests(unittest.TestCase):
                     "--preset",
                     PRESET,
                     "--submodule",
-                    "docs/repo-kit",
+                    "docs/keel",
                     "--revision",
                     self.rev2,
                     "--languages",

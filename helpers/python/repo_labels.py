@@ -218,7 +218,7 @@ class GitHubClient:
         headers = {
             "Accept": "application/vnd.github+json",
             "Authorization": f"Bearer {self._token}",
-            "User-Agent": "repo-kit-repo-labels",
+            "User-Agent": "keel-repo-labels",
             "X-GitHub-Api-Version": "2022-11-28",
         }
         payload = json.dumps(body).encode("utf-8") if body is not None else None

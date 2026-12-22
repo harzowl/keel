@@ -5,11 +5,11 @@
 use std::path::PathBuf;
 
 use clap::{Args, Parser, Subcommand};
-use repo_kit_checks::Config;
+use keel_checks::Config;
 
 /// Command-line entry point for the shared check runner.
 #[derive(Debug, Parser)]
-#[command(name = "repo-kit-check", about = "Run shared repository checks")]
+#[command(name = "keel-check", about = "Run shared repository checks")]
 struct Cli {
     /// Check operation to run.
     #[command(subcommand)]
@@ -304,7 +304,7 @@ fn apply_number(target: &mut usize, value: Option<usize>) {
     }
 }
 
-/// Entry point for the `repo-kit-check` binary.
+/// Entry point for the `keel-check` binary.
 fn main() -> std::process::ExitCode {
     let cli = Cli::parse();
 
@@ -323,7 +323,7 @@ fn main() -> std::process::ExitCode {
     report.print();
 
     if report.failures.is_empty() {
-        println!("repo-kit-check: ok");
+        println!("keel-check: ok");
 
         return std::process::ExitCode::SUCCESS;
     }

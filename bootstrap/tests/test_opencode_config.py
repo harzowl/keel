@@ -39,7 +39,7 @@ class OpenCodeConfigTest(unittest.TestCase):
         """Render the template with the requested local commands available."""
         rendered = render_opencode.render(
             TEMPLATE.read_text(encoding="utf-8"),
-            "docs/repo-kit",
+            "docs/keel",
             available,
         )
         config = json.loads(rendered)
@@ -74,16 +74,16 @@ class OpenCodeConfigTest(unittest.TestCase):
         self.assertEqual(servers["dap"]["command"], ["dap-mcp-server"])
         self.assertEqual(servers["talkthrough"]["command"], ["talkthrough-mcp"])
         self.assertNotIn("memory", servers)
-        self.assertNotIn("x-repo-kit-requires", json.dumps(servers))
+        self.assertNotIn("x-keel-requires", json.dumps(servers))
 
     def test_rendered_file_uses_inline_arrays(self) -> None:
         rendered = render_opencode.render(
             TEMPLATE.read_text(encoding="utf-8"),
-            "docs/repo-kit",
+            "docs/keel",
             LOCAL_COMMANDS,
         )
 
-        self.assertIn('  "skills": ["docs/repo-kit/skills"],', rendered)
+        self.assertIn('  "skills": ["docs/keel/skills"],', rendered)
         self.assertIn('        "command": ["audio-mcp"]', rendered)
         self.assertIn('        "command": ["dap-mcp-server"]', rendered)
         self.assertIn('        "command": ["talkthrough-mcp"]', rendered)

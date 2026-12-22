@@ -2,7 +2,7 @@
 
 Keel is a project framework for keeping repositories consistent: shared rules, feature-driven bootstrap and generated configuration, reusable checks and CI, and project-local overrides and custom checks.
 
-Keel is the successor to `repo-kit`. The full feature-reconciliation design is tracked in [issue #145](https://github.com/harzowl/keel/issues/145). Until that migration lands, executable compatibility names such as `docs/repo-kit`, `.repo-kit.toml`, `helpers/shell/repo-kit`, `repo-kit-checks` and `repo_tools` retain their current identifiers.
+Keel manages repositories through detected features, generated configuration, shared checks and project-local overrides.
 
 Keel is the canonical home for general rules. A consumer repository keeps only rules that depend on a fact unique to that repository and links the rest from here.
 
@@ -36,14 +36,14 @@ It loads built-in feature data from `features/`, merges repository overrides fro
 
 ## Shared Rust crates
 
-Consumer-facing runtime crates are exposed under the `repo_tools` compatibility namespace in `helpers/rust/repo-tools`:
+Consumer-facing runtime crates are exposed under the `keel_tools` compatibility namespace in `helpers/rust/keel-tools`:
 
-- `repo_tools::config` - configuration builder and derive support.
-- `repo_tools::trace` - shared trace implementation covering subscriber and layer setup, console and file logging, optional Chrome Trace Event Format reports, guards, panic hook, filters and frame timing helpers.
+- `keel_tools::config` - configuration builder and derive support.
+- `keel_tools::trace` - shared trace implementation covering subscriber and layer setup, console and file logging, optional Chrome Trace Event Format reports, guards, panic hook, filters and frame timing helpers.
 
 ### Check configuration
 
-`repo-kit-checks` keeps every check strict by default. Consumers may place overrides in an `xtask.toml` file at the repository root and load it with `Config::load(Path::new("xtask.toml"))`; omitted keys keep their strict defaults, unknown keys are rejected, and a missing file falls back to `Config::default()`. The keys mirror the documented `Config` fields:
+`keel-checks` keeps every check strict by default. Consumers may place overrides in an `xtask.toml` file at the repository root and load it with `Config::load(Path::new("xtask.toml"))`; omitted keys keep their strict defaults, unknown keys are rejected, and a missing file falls back to `Config::default()`. The keys mirror the documented `Config` fields:
 
 ```toml
 roots = ["crates", "xtask"]
@@ -52,7 +52,7 @@ scalability_exempt_prefixes = ["crates/example-test-support", "xtask"]
 
 The command-line runner uses `clap`: pass `--config PATH` to load a file and explicit flags to override individual values for one run.
 
-Consumers use the shared `repo_kit_checks::xtask::run` entry point with a small project type implementing `repo_kit_checks::xtask::Project`: `configure` adjusts the loaded configuration (for runtime-generated spellings), `check` adds repository-specific Rust checks, and `command` handles extra commands such as generated documentation. Repositories with no custom checks implement an empty `Project` and keep only the tiny `main` adapter, not a copy of the shared runner, CLI parsing or reporting logic.
+Consumers use the shared `keel_checks::xtask::run` entry point with a small project type implementing `keel_checks::xtask::Project`: `configure` adjusts the loaded configuration (for runtime-generated spellings), `check` adds repository-specific Rust checks, and `command` handles extra commands such as generated documentation. Repositories with no custom checks implement an empty `Project` and keep only the tiny `main` adapter, not a copy of the shared runner, CLI parsing or reporting logic.
 
 ### Configuration builder
 
@@ -94,7 +94,7 @@ Keep `_guards` alive until shutdown so the daily log writer and optional trace r
 
 - **Default config file:** when the loader falls back to the default path, it creates a missing file from the compiled defaults and adds missing settings to an existing file with their compiled defaults. Existing settings, comments and formatting stay untouched, and CLI, environment or `--set` overrides are never written. Explicit `--config` paths and opt-out callers are never rewritten.
 - **Audit trail:** every resolved setting records its dotted key, value and source: dedicated option, `--set`, environment variable, TOML path, compiled default, dynamic builder assignment or default-file creation. `#[config(secret)]` redacts the value while keeping the key and source. Records are held on `Loaded::audit` and flushed once trace initialization completes.
-- **Trace runtime:** `repo_tools::trace` installs the panic hook, colored console mirror and always-on plain daily file logging plus the optional Chrome Trace Event Format report, target-group filter, guard lifetime and `FrameTimer`. Daily files are named `<program>-<UTC date>.log` (for example `example-2026-12-20.log`) and rotate on the UTC date boundary; default trace reports include the same UTC date and record microsecond timestamps.
+- **Trace runtime:** `keel_tools::trace` installs the panic hook, colored console mirror and always-on plain daily file logging plus the optional Chrome Trace Event Format report, target-group filter, guard lifetime and `FrameTimer`. Daily files are named `<program>-<UTC date>.log` (for example `example-2026-12-20.log`) and rotate on the UTC date boundary; default trace reports include the same UTC date and record microsecond timestamps.
 
 ### Migration from local trace modules
 
@@ -103,7 +103,7 @@ Replace a repository-local `trace` module with `Settings::builder()` and `TraceO
 1. Move log names, directories, default filters, trace target groups and trace output paths into `TraceOptions`.
 2. Remove the local subscriber, rolling appender, trace layer/writer and panic-hook setup.
 3. Keep application frame hooks thin: call `guards.frame_timer().record()` once per frame and forward the returned duration if the host needs it.
-4. Replace local config imports with `repo_tools::config` and keep the settings crate's generated methods unchanged.
+4. Replace local config imports with `keel_tools::config` and keep the settings crate's generated methods unchanged.
 
 ## Adopting
 
@@ -113,24 +113,24 @@ From the root of a consumer repository, run the bootstrap script from a checkout
 bash path/to/keel/bootstrap/bootstrap.sh rust-workspace
 ```
 
-Bootstrap adds Keel as a submodule (currently at the compatibility path `docs/repo-kit`), writes the managed `AGENTS.md` section, creates missing preset templates and hooks, sets `core.hooksPath` only when the repository does not already configure it and creates `.repo-kit.toml` recording the preset, template variables, generated files and local hook paths. The generated `.opencode/opencode.json` includes shared skills, remote MCP servers and local MCP servers whose commands are available during bootstrap. Created and existing template files are recorded as repository-owned after bootstrap; shared executable checks stay in the pinned submodule, so only config, thin shims and pins remain in the consumer.
+Bootstrap adds Keel as a submodule (currently at the compatibility path `docs/keel`), writes the managed `AGENTS.md` section, creates missing preset templates and hooks, sets `core.hooksPath` only when the repository does not already configure it and creates `.keel.toml` recording the preset, template variables, generated files and local hook paths. The generated `.opencode/opencode.json` includes shared skills, remote MCP servers and local MCP servers whose commands are available during bootstrap. Created and existing template files are recorded as repository-owned after bootstrap; shared executable checks stay in the pinned submodule, so only config, thin shims and pins remain in the consumer.
 
 Rules are edited in this repository. A consumer session that finds a general rule adds it here and updates its pin; see `rules/general/rule-placement.md`.
 
 The consumer helper reports pin and template status and synchronizes both:
 
 ```sh
-docs/repo-kit/helpers/shell/repo-kit status
-docs/repo-kit/helpers/shell/repo-kit sync
-docs/repo-kit/helpers/shell/repo-kit sync --check
-docs/repo-kit/helpers/shell/repo-kit update
+docs/keel/helpers/shell/keel status
+docs/keel/helpers/shell/keel sync
+docs/keel/helpers/shell/keel sync --check
+docs/keel/helpers/shell/keel update
 ```
 
-`repo-kit update` advances the submodule, rewrites shared reusable-workflow pins and runs `repo-kit sync`. Sync refreshes the managed `AGENTS.md` block. Legacy manifests that still list managed files keep the previous/new template render with `git merge-file`; new bootstraps record created files as repository-owned. `sync --check` reports drift without writing; `status` and the scheduled outdated workflow report drift alongside pin lag.
+`keel update` advances the submodule, rewrites shared reusable-workflow pins and runs `keel sync`. Sync refreshes the managed `AGENTS.md` block. Legacy manifests that still list managed files keep the previous/new template render with `git merge-file`; new bootstraps record created files as repository-owned. `sync --check` reports drift without writing; `status` and the scheduled outdated workflow report drift alongside pin lag.
 
-Existing consumers can migrate incrementally by moving managed paths into `repo_owned` in `.repo-kit.toml`; the shared executable logic stays in the pinned submodule. Repository wrappers `tools/check.sh`, `tools/format.sh`, `tools/check-rust.sh` and hooks stay thin shims over `docs/repo-kit/helpers/...`; local checks live in `.repo-kit/checks.d/*.sh` and optional local pre-push tests live in `.repo-kit/tests.d/*.sh`.
+Existing consumers can migrate incrementally by moving managed paths into `repo_owned` in `.keel.toml`; the shared executable logic stays in the pinned submodule. Repository wrappers `tools/check.sh`, `tools/format.sh`, `tools/check-rust.sh` and hooks stay thin shims over `docs/keel/helpers/...`; local checks live in `.keel/checks.d/*.sh` and optional local pre-push tests live in `.keel/tests.d/*.sh`.
 
-The pre-commit hook formats staged files and runs `tools/check.sh --staged`, which skips compile-heavy workspace verification. The pre-push hook calls `helpers/shell/repo-kit check-push`, runs full `tools/check.sh`, then the shared `helpers/shell/test.sh` runner. The check blocks pushes to protected branches (`main`/`master`), rejects branches that do not match `<type>/<issue>-<slug>`, blocks a stale Keel pin, and refuses to pass when the upstream ref cannot be read. The test runner runs workspace and doc tests for a Rust workspace using `cargo-nextest` when available and runs any `.repo-kit/tests.d/*.sh` hooks.
+The pre-commit hook formats staged files and runs `tools/check.sh --staged`, which skips compile-heavy workspace verification. The pre-push hook calls `helpers/shell/keel check-push`, runs full `tools/check.sh`, then the shared `helpers/shell/test.sh` runner. The check blocks pushes to protected branches (`main`/`master`), rejects branches that do not match `<type>/<issue>-<slug>`, blocks a stale Keel pin, and refuses to pass when the upstream ref cannot be read. The test runner runs workspace and doc tests for a Rust workspace using `cargo-nextest` when available and runs any `.keel/tests.d/*.sh` hooks.
 
 The shared `commit-msg` hook blocks `feat` and `fix` commits that stage more than five files, so larger changes are split into atomic commits.
 

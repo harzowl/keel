@@ -21,4 +21,4 @@ This directory holds a small curated set of general agent skills that consumer r
 
 ## Consumer wiring
 
-The Rust preset template `.opencode/opencode.json` points the project `skills` array at `{{REPO_KIT_PATH}}/skills`. OpenCode combines that array with global skill sources, so consumers inherit these skills without copying files. Keep supporting files beside each `SKILL.md`; relative paths resolve from the skill directory.
+The Rust preset template `.opencode/opencode.json` points the project `skills` array at `{{KEEL_PATH}}/skills`. OpenCode combines that array with global skill sources, so consumers inherit these skills without copying files. Keep supporting files beside each `SKILL.md`; relative paths resolve from the skill directory.

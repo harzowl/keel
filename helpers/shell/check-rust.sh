@@ -1,9 +1,9 @@
 #!/usr/bin/env sh
 set -eu
 
-if [ -z "${IN_NIX_SHELL:-}" ] && [ -z "${REPO_KIT_IN_NIX:-}" ] &&
+if [ -z "${IN_NIX_SHELL:-}" ] && [ -z "${KEEL_IN_NIX:-}" ] &&
     command -v nix >/dev/null 2>&1 && [ -f flake.nix ]; then
-    export REPO_KIT_IN_NIX=1
+    export KEEL_IN_NIX=1
     exec nix --extra-experimental-features 'nix-command flakes' develop --command "$0" "$@"
 fi
 
@@ -17,9 +17,9 @@ fi
 root=$(git rev-parse --show-toplevel)
 cd "$root"
 
-path=docs/repo-kit
-if [ -f .repo-kit.toml ]; then
-    configured=$(sed -n 's/^submodule_path *= *"\([^"]*\)".*/\1/p' .repo-kit.toml | head -n 1)
+path=docs/keel
+if [ -f .keel.toml ]; then
+    configured=$(sed -n 's/^submodule_path *= *"\([^"]*\)".*/\1/p' .keel.toml | head -n 1)
     if [ -n "$configured" ]; then
         path=$configured
     fi
