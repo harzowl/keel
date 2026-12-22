@@ -42,4 +42,5 @@ jobs:
     with:
       lint_command: tools/check.sh
       install_cargo_deny: true
+      install_cargo_machete: true
       install_format_tools: true

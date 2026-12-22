@@ -10,8 +10,11 @@ BASE_PACKAGES = [
     "nixfmt",
     "prettier",
     "(python3.withPackages (ps: [ ps.mistune ]))",
+    "ruff",
+    "shellcheck",
     "shfmt",
     "taplo",
+    "typos",
 ]
 
 
@@ -41,9 +44,6 @@ def packages(languages: set[str]) -> list[str]:
     """Return the dev shell packages for the detected languages."""
     result = list(BASE_PACKAGES)
 
-    if "python" in languages:
-        result.append("ruff")
-
     if "c" in languages:
         result.append("stdenv.cc")
 
@@ -57,7 +57,16 @@ def packages(languages: set[str]) -> list[str]:
         result.extend(["meson", "ninja"])
 
     if "rust" in languages:
-        result.append('rust-bin.stable."1.100.1".default')
+        result.extend(
+            [
+                "cargo-llvm-cov",
+                "cargo-machete",
+                "cargo-mutants",
+                "cargo-nextest",
+                "mold",
+                'rust-bin.stable."1.100.1".default',
+            ]
+        )
 
     return result
 
