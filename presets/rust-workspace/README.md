@@ -7,6 +7,7 @@ Bootstrap detects languages from the repository's tracked and untracked non-igno
 - `tools/format.sh` and `tools/check.sh` wrappers that call the shared helpers;
 - `.githooks/pre-commit` and `.githooks/pre-push`, including the blocking repo-kit pin check and the shared pre-push test runner;
 - PR workflow callers for format, lint, tests and title validation plus the weekly outdated-pin and label-reconciliation callers;
+- project OpenCode configuration that exposes the shared `skills/` directory;
 - generic issue templates, formatter and editor configuration;
 - a development shell with ruff, shellcheck and typos for shared static checks.
 
