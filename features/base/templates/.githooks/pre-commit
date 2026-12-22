@@ -2,4 +2,10 @@
 set -eu
 
 root=$(git rev-parse --show-toplevel)
+cd "$root"
+
+if [ -z "${IN_NIX_SHELL:-}" ] && command -v nix >/dev/null 2>&1 && [ -f flake.nix ]; then
+    exec nix --extra-experimental-features 'nix-command flakes' develop --command "$0" "$@"
+fi
+
 exec python3 "$root/{{TOOL_PATH}}/bin/keel" hook pre-commit "$@"
