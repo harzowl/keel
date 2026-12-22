@@ -58,7 +58,7 @@ impl Fixture {
     pub(super) fn new(label: &str) -> Self {
         let counter = FIXTURE_COUNTER.fetch_add(1, Ordering::SeqCst);
         let root = std::env::temp_dir().join(format!(
-            "repo-kit-workspace-{label}-{}-{counter}",
+            "keel-workspace-{label}-{}-{counter}",
             std::process::id()
         ));
 

@@ -128,7 +128,7 @@ class StagedRustCheckTests(unittest.TestCase):
         environment = os.environ.copy()
         environment["CARGO_LOG"] = str(log)
         environment["PATH"] = f"{repo / 'bin'}:{environment['PATH']}"
-        environment["REPO_KIT_IN_NIX"] = "1"
+        environment["KEEL_IN_NIX"] = "1"
 
         return subprocess.run(
             ["sh", str(CHECK_RUST_HELPER), *arguments],
@@ -216,7 +216,7 @@ class NixReexecTests(unittest.TestCase):
             environment = os.environ.copy()
 
             environment.pop("IN_NIX_SHELL", None)
-            environment.pop("REPO_KIT_IN_NIX", None)
+            environment.pop("KEEL_IN_NIX", None)
 
             environment["NIX_LOG"] = str(log)
             environment["PATH"] = f"{binary}:{environment['PATH']}"

@@ -1,5 +1,5 @@
 # Repository-local labels approved explicitly by a maintainer.
-# Only type:* and scope:* labels may be added here; shared labels are owned by repo-kit.
+# Only type:* and scope:* labels may be added here; shared labels are owned by keel.
 #
 # [[extra]]
 # name = "type:example"

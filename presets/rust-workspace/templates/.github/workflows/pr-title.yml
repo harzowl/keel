@@ -10,4 +10,4 @@ permissions:
 jobs:
   title:
     name: Title
-    uses: harzowl/repo-kit/.github/workflows/pr-title.yml@{{REPO_KIT_REF}}
+    uses: harzowl/keel/.github/workflows/pr-title.yml@{{KEEL_REF}}

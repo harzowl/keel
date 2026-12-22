@@ -20,8 +20,7 @@ fn size_only_config(root: PathBuf) -> Config {
 
 /// Writes one synthetic Rust source file and returns its temporary root.
 fn write_source_fixture(label: &str, file_name: &str, content: &str) -> PathBuf {
-    let workspace_root =
-        std::env::temp_dir().join(format!("repo-kit-{label}-{}", std::process::id()));
+    let workspace_root = std::env::temp_dir().join(format!("keel-{label}-{}", std::process::id()));
     let rust_source_dir = workspace_root.join("src");
 
     std::fs::create_dir_all(&rust_source_dir).expect("create fixture root");

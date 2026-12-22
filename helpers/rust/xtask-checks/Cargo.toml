@@ -1,11 +1,11 @@
 [package]
-name = "repo-kit-checks"
+name = "keel-checks"
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.88"
 license = "MIT"
-repository = "https://github.com/harzowl/repo-kit"
-description = "Shared Rust repository checks for repo-kit consumers."
+repository = "https://github.com/harzowl/keel"
+description = "Shared Rust repository checks for keel consumers."
 
 [dependencies]
 clap = { version = "4.5", features = ["derive"] }

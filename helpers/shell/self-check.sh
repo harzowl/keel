@@ -35,8 +35,8 @@ python3 -m unittest discover -s bootstrap/tests
 
 export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$root/target}"
 rust_manifest=helpers/rust/xtask-checks/Cargo.toml
-config_manifest=helpers/rust/repo-tools/Cargo.toml
-derive_manifest=helpers/rust/repo-tools-derive/Cargo.toml
+config_manifest=helpers/rust/keel-tools/Cargo.toml
+derive_manifest=helpers/rust/keel-tools-derive/Cargo.toml
 
 cargo fmt --manifest-path "$rust_manifest" -- --check
 cargo fmt --manifest-path "$config_manifest" -- --check
@@ -46,12 +46,12 @@ cargo test --manifest-path "$config_manifest"
 cargo clippy --manifest-path "$rust_manifest" --all-targets -- -D warnings
 cargo clippy --manifest-path "$config_manifest" --all-targets -- -D warnings
 cargo clippy --manifest-path "$derive_manifest" --all-targets -- -D warnings
-cargo machete helpers/rust/repo-tools helpers/rust/repo-tools-derive helpers/rust/xtask-checks
+cargo machete helpers/rust/keel-tools helpers/rust/keel-tools-derive helpers/rust/xtask-checks
 cargo run --quiet --manifest-path "$rust_manifest" -- check \
     --root helpers/rust/xtask-checks/src \
-    --root helpers/rust/repo-tools/src \
-    --root helpers/rust/repo-tools-derive/src \
-    --cli-args-exempt helpers/rust/repo-tools/src/config \
+    --root helpers/rust/keel-tools/src \
+    --root helpers/rust/keel-tools-derive/src \
+    --cli-args-exempt helpers/rust/keel-tools/src/config \
     --layout-root helpers \
     --layout-root bootstrap \
     --layout-root ci

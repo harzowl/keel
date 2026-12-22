@@ -17,7 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import consumer_rollout
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-HELPER = REPO_ROOT / "helpers" / "shell" / "repo-kit"
+HELPER = REPO_ROOT / "helpers" / "shell" / "keel"
 OLD = "a" * 40
 NEW = "b" * 40
 
@@ -56,13 +56,13 @@ class DiscoveryTests(unittest.TestCase):
     def setUp(self) -> None:
         self.routes: dict[str, Any] = {
             "/users/example/repos?per_page=100&page=1": [
-                {"full_name": "example/repo-kit", "archived": False},
+                {"full_name": "example/keel", "archived": False},
                 {"full_name": "example/alpha", "archived": False},
                 {"full_name": "example/beta", "archived": False},
                 {"full_name": "harzowl/old", "archived": True},
                 {"full_name": "harzowl/unrelated", "archived": False},
             ],
-            "/repos/example/alpha/contents/docs/repo-kit?ref=main": {
+            "/repos/example/alpha/contents/docs/keel?ref=main": {
                 "type": "submodule",
                 "sha": OLD,
             },
@@ -71,31 +71,27 @@ class DiscoveryTests(unittest.TestCase):
                 {"type": "file", "name": "lint.yml"},
             ],
             "/repos/example/alpha/contents/.github/workflows/format.yml?ref=main": (
-                file_content(
-                    "uses: harzowl/repo-kit/.github/workflows/format.yml@" + OLD
-                )
+                file_content("uses: harzowl/keel/.github/workflows/format.yml@" + OLD)
             ),
             "/repos/example/alpha/contents/.github/workflows/lint.yml?ref=main": (
-                file_content("uses: harzowl/repo-kit/.github/workflows/lint.yml@" + OLD)
+                file_content("uses: harzowl/keel/.github/workflows/lint.yml@" + OLD)
             ),
             "/repos/example/beta/contents/.github/workflows?ref=main": [
                 {"type": "file", "name": "tests.yml"}
             ],
             "/repos/example/beta/contents/.github/workflows/tests.yml?ref=main": (
-                file_content(
-                    "uses: harzowl/repo-kit/.github/workflows/tests.yml@" + NEW
-                )
+                file_content("uses: harzowl/keel/.github/workflows/tests.yml@" + NEW)
             ),
         }
 
     def test_discovers_submodule_and_workflow_only_consumers(self) -> None:
         consumers = consumer_rollout.discover_consumers(
-            client(self.routes), owner="example", source="example/repo-kit"
+            client(self.routes), owner="example", source="example/keel"
         )
         names = [consumer.repository for consumer in consumers]
 
         self.assertEqual(names, ["example/alpha", "example/beta"])
-        self.assertEqual(consumers[0].submodule, "docs/repo-kit")
+        self.assertEqual(consumers[0].submodule, "docs/keel")
         self.assertEqual(consumers[0].pin, OLD)
         self.assertEqual(
             consumers[0].workflows,
@@ -106,7 +102,7 @@ class DiscoveryTests(unittest.TestCase):
 
     def test_reports_pin_status_and_table(self) -> None:
         consumers = consumer_rollout.discover_consumers(
-            client(self.routes), owner="example", source="example/repo-kit"
+            client(self.routes), owner="example", source="example/keel"
         )
         table = consumer_rollout.format_consumers(consumers, NEW)
 
@@ -118,7 +114,7 @@ class DiscoveryTests(unittest.TestCase):
 
     def test_json_consumer_rows_include_workflows_and_status(self) -> None:
         consumers = consumer_rollout.discover_consumers(
-            client(self.routes), owner="example", source="example/repo-kit"
+            client(self.routes), owner="example", source="example/keel"
         )
         rows = consumer_rollout.consumer_json(consumers, NEW)
 
@@ -134,24 +130,22 @@ class RolloutCheckTests(unittest.TestCase):
     def consumers(self) -> list[consumer_rollout.Consumer]:
         """Return a fixed pair of consumers."""
         return [
-            consumer_rollout.Consumer(
-                "example/alpha", "main", "docs/repo-kit", OLD, ()
-            ),
+            consumer_rollout.Consumer("example/alpha", "main", "docs/keel", OLD, ()),
             consumer_rollout.Consumer("example/beta", "main", None, None, ()),
         ]
 
     def test_accepts_closed_issue_and_not_applicable_note(self) -> None:
         routes = {
-            "/repos/example/repo-kit/issues/99": {
+            "/repos/example/keel/issues/99": {
                 "body": "Rollout: https://github.com/example/alpha/issues/5"
             },
-            "/repos/example/repo-kit/issues/99/comments?per_page=100&page=1": [
+            "/repos/example/keel/issues/99/comments?per_page=100&page=1": [
                 {"body": "- `beta` not applicable: no matching surface"}
             ],
             "/repos/example/alpha/issues/5": {"state": "closed"},
         }
         statuses = consumer_rollout.rollout_statuses(
-            client(routes), self.consumers(), 99, source="example/repo-kit"
+            client(routes), self.consumers(), 99, source="example/keel"
         )
 
         self.assertEqual(
@@ -161,14 +155,14 @@ class RolloutCheckTests(unittest.TestCase):
 
     def test_reports_pending_and_missing_rollout_coverage(self) -> None:
         routes = {
-            "/repos/example/repo-kit/issues/99": {
+            "/repos/example/keel/issues/99": {
                 "body": "Rollout: https://github.com/example/alpha/issues/7"
             },
-            "/repos/example/repo-kit/issues/99/comments?per_page=100&page=1": [],
+            "/repos/example/keel/issues/99/comments?per_page=100&page=1": [],
             "/repos/example/alpha/issues/7": {"state": "open"},
         }
         statuses = consumer_rollout.rollout_statuses(
-            client(routes), self.consumers(), 99, source="example/repo-kit"
+            client(routes), self.consumers(), 99, source="example/keel"
         )
         rendered = consumer_rollout.format_statuses(statuses)
 
@@ -180,13 +174,13 @@ class RolloutCheckTests(unittest.TestCase):
     def test_draft_contains_rule_issue_examples_and_not_applicable_option(self) -> None:
         draft = consumer_rollout.rollout_draft(
             "rules/general/working-style.md#one-edit-point",
-            "https://github.com/example/repo-kit/issues/60",
+            "https://github.com/example/keel/issues/60",
             ["src/owner.rs:12 - defines the keys"],
             consumer="example/alpha",
         )
 
         self.assertIn("Canonical rule: rules/general/working-style.md", draft)
-        self.assertIn("https://github.com/example/repo-kit/issues/60", draft)
+        self.assertIn("https://github.com/example/keel/issues/60", draft)
         self.assertIn("src/owner.rs:12 - defines the keys", draft)
         self.assertIn("illustrative, not exhaustive", draft)
         self.assertIn("scan the entire repository", draft)
@@ -256,7 +250,7 @@ class ScanTests(unittest.TestCase):
                 "--rule",
                 "rules/general/example.md",
                 "--issue",
-                "https://github.com/example/repo-kit/issues/1",
+                "https://github.com/example/keel/issues/1",
             ],
             text=True,
             capture_output=True,

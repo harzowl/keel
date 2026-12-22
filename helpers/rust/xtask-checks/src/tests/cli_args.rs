@@ -60,7 +60,7 @@ fn ordinary_strings_and_test_modules_are_ignored() {
 /// Builds a temporary fixture root with one synthetic source file.
 fn write_fixture(label: &str, content: &str) -> PathBuf {
     let source = format!("#![deny(unsafe_code)]\n\n{content}");
-    let root = std::env::temp_dir().join(format!("repo-kit-cli-{label}-{}", std::process::id()));
+    let root = std::env::temp_dir().join(format!("keel-cli-{label}-{}", std::process::id()));
     let fixtures_dir = root.join("src");
     std::fs::create_dir_all(&fixtures_dir).expect("create fixture root");
 

@@ -17,7 +17,7 @@ fn layout_fixture_config(root: PathBuf) -> Config {
 /// Writes empty source files into one directory and returns the fixture root.
 fn write_layout_fixture(label: &str, directory: &str, names: &[String]) -> PathBuf {
     let fixture_root =
-        std::env::temp_dir().join(format!("repo-kit-layout-{label}-{}", std::process::id()));
+        std::env::temp_dir().join(format!("keel-layout-{label}-{}", std::process::id()));
     let target = fixture_root.join(directory);
 
     std::fs::create_dir_all(&target).expect("create fixture root");

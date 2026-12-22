@@ -15,11 +15,11 @@ import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
 
-MANIFEST_NAME = ".repo-kit.toml"
+MANIFEST_NAME = ".keel.toml"
 WORKFLOW_PATTERN = re.compile(
-    r"(harzowl/(?:repo-kit|agent-rules)/\.github/workflows/[^@\s]+)@[0-9a-f]{40}"
+    r"(harzowl/(?:keel|agent-rules)/\.github/workflows/[^@\s]+)@[0-9a-f]{40}"
 )
-DEFAULT_LOCAL_HOOKS = (".repo-kit/checks.d",)
+DEFAULT_LOCAL_HOOKS = (".keel/checks.d",)
 
 
 @dataclass
@@ -27,7 +27,7 @@ class Manifest:
     """Consumer repository template-sync configuration."""
 
     preset: str
-    submodule_path: str = "docs/repo-kit"
+    submodule_path: str = "docs/keel"
     synced_ref: str | None = None
     languages: list[str] = field(default_factory=list)
     managed: list[str] = field(default_factory=list)
@@ -46,7 +46,7 @@ def _toml_string(value: str) -> str:
 
 
 def load_manifest(root: Path) -> Manifest | None:
-    """Load `.repo-kit.toml` from a consumer root when present."""
+    """Load `.keel.toml` from a consumer root when present."""
     path = root / MANIFEST_NAME
 
     if not path.exists():
@@ -56,7 +56,7 @@ def load_manifest(root: Path) -> Manifest | None:
 
     return Manifest(
         preset=str(data["preset"]),
-        submodule_path=str(data.get("submodule_path", "docs/repo-kit")),
+        submodule_path=str(data.get("submodule_path", "docs/keel")),
         synced_ref=data.get("synced_ref"),
         languages=[str(item) for item in data.get("languages", [])],
         managed=[str(item) for item in data.get("managed", [])],
@@ -135,7 +135,7 @@ def _git_show(kit_root: Path, revision: str, path: str) -> str | None:
 
 
 def _template_source(preset: str, rel: str) -> list[str]:
-    """Return candidate source paths inside repo-kit for one managed file."""
+    """Return candidate source paths inside keel for one managed file."""
     if rel.startswith(".githooks/"):
         name = Path(rel).name
 
@@ -156,7 +156,7 @@ def _template_source(preset: str, rel: str) -> list[str]:
 
 
 def _load_render_flake(kit_root: Path):
-    """Import the shared flake renderer from a repo-kit checkout."""
+    """Import the shared flake renderer from a keel checkout."""
     path = kit_root / "bootstrap" / "render_flake.py"
 
     if not path.exists():
@@ -182,7 +182,7 @@ def render_template(
     submodule_path: str,
     languages: list[str],
 ) -> str:
-    """Render one managed file from a template at a repo-kit revision."""
+    """Render one managed file from a template at a keel revision."""
     text = None
 
     for source in _template_source(preset, rel):
@@ -200,8 +200,8 @@ def render_template(
         if renderer is not None:
             text = renderer.render(text, set(languages))
 
-    return text.replace("{{REPO_KIT_REF}}", revision).replace(
-        "{{REPO_KIT_PATH}}", submodule_path
+    return text.replace("{{KEEL_REF}}", revision).replace(
+        "{{KEEL_PATH}}", submodule_path
     )
 
 
@@ -218,13 +218,13 @@ def render_agents_block(
     if text is None:
         raise FileNotFoundError(f"AGENTS section for {preset} not found at {revision}")
 
-    return text.replace("{{REPO_KIT_REF}}", revision).replace(
-        "{{REPO_KIT_PATH}}", submodule_path
+    return text.replace("{{KEEL_REF}}", revision).replace(
+        "{{KEEL_PATH}}", submodule_path
     )
 
 
-START = "<!-- repo-kit:start -->"
-END = "<!-- repo-kit:end -->"
+START = "<!-- keel:start -->"
+END = "<!-- keel:end -->"
 
 
 def merge_agents_text(current: str | None, block: str) -> str:
@@ -518,7 +518,7 @@ def _report(result: SyncResult, check: bool) -> int:
     """Print a sync report and return a command exit code."""
     if check:
         if not result.drift:
-            print("repo-kit sync: clean")
+            print("keel sync: clean")
 
             return 0
 
@@ -556,7 +556,7 @@ def main(argv: list[str] | None = None) -> int:
 
     init_parser.add_argument("--root", type=Path, default=Path("."))
     init_parser.add_argument("--preset", required=True)
-    init_parser.add_argument("--submodule", default="docs/repo-kit")
+    init_parser.add_argument("--submodule", default="docs/keel")
     init_parser.add_argument("--revision", default=None)
     init_parser.add_argument("--languages", action="append", default=[])
     init_parser.add_argument("--managed", action="append", default=[])
@@ -582,7 +582,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         result = sync_repository(kit_root, args.root.resolve(), check=args.check)
     except (RuntimeError, FileNotFoundError) as error:
-        print(f"repo-kit: {error}", file=sys.stderr)
+        print(f"keel: {error}", file=sys.stderr)
 
         return 2
 

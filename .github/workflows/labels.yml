@@ -6,7 +6,7 @@ on:
       script_path:
         description: Path to the shared repository label reconciler
         type: string
-        default: "docs/repo-kit/helpers/python/repo_labels.py"
+        default: "docs/keel/helpers/python/repo_labels.py"
       config_path:
         description: Path to repository-local label additions
         type: string

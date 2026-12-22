@@ -47,7 +47,7 @@ def render(
     servers = config.get("mcp", {}).get("servers", {})
 
     for name, server in list(servers.items()):
-        requirement = server.pop("x-repo-kit-requires", None)
+        requirement = server.pop("x-keel-requires", None)
 
         if requirement is None and server.get("type") == "local":
             command = server.get("command") or []
@@ -67,7 +67,7 @@ def render(
 
     rendered = format_json(config) + "\n"
 
-    return rendered.replace("{{REPO_KIT_PATH}}", submodule_path)
+    return rendered.replace("{{KEEL_PATH}}", submodule_path)
 
 
 def main(argv: list[str]) -> int:

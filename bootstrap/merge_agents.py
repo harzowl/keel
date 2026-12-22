@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""Merge the managed repo-kit block into AGENTS.md."""
+"""Merge the managed keel block into AGENTS.md."""
 
 from __future__ import annotations
 
 import sys
 from pathlib import Path
 
-START = "<!-- repo-kit:start -->"
-END = "<!-- repo-kit:end -->"
+START = "<!-- keel:start -->"
+END = "<!-- keel:end -->"
 
 
 def main(argv: list[str]) -> int:

@@ -6,7 +6,7 @@ on:
       script_path:
         description: Path to hygiene.py in the repository
         type: string
-        default: "docs/repo-kit/helpers/python/hygiene.py"
+        default: "docs/keel/helpers/python/hygiene.py"
       config_path:
         description: Path to the hygiene configuration
         type: string
