@@ -102,13 +102,14 @@ const DEFAULT_TRACE_FILTER: &str = "debug";
 
 /// One repository-defined group of tracing target prefixes.
 #[derive(Debug, Clone, PartialEq, Eq, bon::Builder)]
+#[builder(start_fn = new)]
 pub struct TraceTargetGroup {
     /// Group name referenced by [`TraceSelection::groups`].
-    #[builder(into)]
+    #[builder(start_fn, into)]
     pub name: String,
 
     /// Target prefixes recorded when the group is selected.
-    #[builder(into)]
+    #[builder(start_fn, into)]
     pub targets: Vec<String>,
 }
 

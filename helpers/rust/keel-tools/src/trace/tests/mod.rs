@@ -57,12 +57,7 @@ fn emit_trace_fixture(path: &Path) {
         record_frame: true,
         groups: vec!["cpu".to_owned()],
     };
-    let groups = vec![
-        TraceTargetGroup::builder()
-            .name("cpu")
-            .targets(vec!["app::cpu".to_owned()])
-            .build(),
-    ];
+    let groups = vec![TraceTargetGroup::new("cpu".to_owned(), vec!["app::cpu".to_owned()]).build()];
     let TraceSetup { layer, guard } =
         TraceSetup::open(path, selection, groups).expect("trace layer");
     let subscriber = tracing_subscriber::registry().with(layer);
