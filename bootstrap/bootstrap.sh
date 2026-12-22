@@ -87,6 +87,8 @@ copy_template() {
     if [ "$rel" = "flake.nix" ]; then
         # shellcheck disable=SC2086
         python3 "$script_dir/render_flake.py" "$source" "$dest" $languages
+    elif [ "$rel" = ".opencode/opencode.json" ]; then
+        python3 "$script_dir/render_opencode.py" "$source" "$dest" "$submodule_path"
     else
         sed "s|{{REPO_KIT_REF}}|$rev|g; s|{{REPO_KIT_PATH}}|$submodule_path|g" \
             "$source" >"$dest"
