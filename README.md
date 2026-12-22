@@ -93,7 +93,7 @@ From the root of a consumer repository, run the bootstrap script from a checkout
 bash path/to/repo-kit/bootstrap/bootstrap.sh rust-workspace
 ```
 
-Bootstrap adds this repository as a submodule at `docs/repo-kit`, writes the managed `AGENTS.md` section, copies missing preset templates, installs missing hooks, sets `core.hooksPath` only when the repository does not already configure it and creates `.repo-kit.toml` recording the preset, template variables, managed files, repo-owned files and local hook paths. Existing files are classified as repo-owned during bootstrap; move local customization into `.repo-kit.toml` or `.repo-kit/checks.d/` before marking them managed.
+Bootstrap adds this repository as a submodule at `docs/repo-kit`, writes the managed `AGENTS.md` section, creates missing preset templates and hooks, sets `core.hooksPath` only when the repository does not already configure it and creates `.repo-kit.toml` recording the preset, template variables, generated files and local hook paths. Created and existing template files are recorded as repository-owned after bootstrap; shared executable checks stay in the pinned submodule, so only config, thin shims and pins remain in the consumer.
 
 Rules are edited in this repository. A consumer session that finds a general rule adds it here and updates its pin; see `rules/general/rule-placement.md`.
 
@@ -106,17 +106,17 @@ docs/repo-kit/helpers/shell/repo-kit sync --check
 docs/repo-kit/helpers/shell/repo-kit update
 ```
 
-`repo-kit update` advances the submodule, rewrites shared workflow pins and runs `repo-kit sync`. Sync renders the previous and new templates with the manifest variables, updates unchanged managed files, keeps local-only edits, three-way merges files changed on both sides with `git merge-file`, refreshes the managed `AGENTS.md` block and reports every created, updated, kept and conflicted path. Conflicts leave markers and exit nonzero. `sync --check` reports drift without writing; `status` and the scheduled outdated workflow report template drift alongside pin lag.
+`repo-kit update` advances the submodule, rewrites shared reusable-workflow pins and runs `repo-kit sync`. Sync refreshes the managed `AGENTS.md` block. Legacy manifests that still list managed files keep the previous/new template render with `git merge-file`; new bootstraps record created files as repository-owned. `sync --check` reports drift without writing; `status` and the scheduled outdated workflow report drift alongside pin lag.
 
-Existing consumers migrate once by running bootstrap to create `.repo-kit.toml`, reviewing the managed versus repo-owned classification, moving local customizations into local hooks or configuration and then committing the first `repo-kit sync` result. Shared shims keep repository wrappers thin: `tools/check.sh`, `tools/format.sh`, `tools/check-rust.sh` and hooks delegate to `docs/repo-kit/helpers/...`; local checks live in `.repo-kit/checks.d/*.sh` and optional local pre-push tests live in `.repo-kit/tests.d/*.sh`.
+Existing consumers can migrate incrementally by moving managed paths into `repo_owned` in `.repo-kit.toml`; the shared executable logic stays in the pinned submodule. Repository wrappers `tools/check.sh`, `tools/format.sh`, `tools/check-rust.sh` and hooks stay thin shims over `docs/repo-kit/helpers/...`; local checks live in `.repo-kit/checks.d/*.sh` and optional local pre-push tests live in `.repo-kit/tests.d/*.sh`.
 
-The pre-push hook calls `helpers/shell/repo-kit check-push`, then the shared `helpers/shell/test.sh` runner. The check blocks pushes to protected branches (`main`/`master`), rejects branches that do not match `<type>/<issue>-<slug>`, blocks a stale repo-kit pin, and refuses to pass when the upstream ref cannot be read. The test runner runs workspace and doc tests for a Rust workspace using `cargo-nextest` when available and runs any `.repo-kit/tests.d/*.sh` hooks.
+The pre-commit hook formats staged files and runs `tools/check.sh --staged`, which skips compile-heavy workspace verification. The pre-push hook calls `helpers/shell/repo-kit check-push`, runs full `tools/check.sh`, then the shared `helpers/shell/test.sh` runner. The check blocks pushes to protected branches (`main`/`master`), rejects branches that do not match `<type>/<issue>-<slug>`, blocks a stale repo-kit pin, and refuses to pass when the upstream ref cannot be read. The test runner runs workspace and doc tests for a Rust workspace using `cargo-nextest` when available and runs any `.repo-kit/tests.d/*.sh` hooks.
 
 The shared `commit-msg` hook blocks `feat` and `fix` commits that stage more than five files, so larger changes are split into atomic commits.
 
 ## Self-hosting
 
-This repository follows its own rules. Read `AGENTS.md` and run `tools/check.sh` before committing; hooks and CI run the same checks. Nothing in this repository names a consumer repository or contains private information; `helpers/python/hygiene.py` enforces that.
+This repository follows its own rules. Read `AGENTS.md` and run `tools/check.sh` before committing; hooks and CI run the full checks. Nothing in this repository names a consumer repository or contains private information; `helpers/python/hygiene.py` enforces that.
 
 ## License
 
