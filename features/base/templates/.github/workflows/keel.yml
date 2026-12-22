@@ -15,6 +15,13 @@ jobs:
       - uses: actions/checkout@v7
         with:
           submodules: recursive
+
+      - name: Install mold linker
+        run: |
+          if grep -Rqs -- '-fuse-ld=mold' .cargo 2>/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y mold
+          fi
       - run: python3 {{TOOL_PATH}}/bin/keel check
 
   verify:
@@ -23,4 +30,11 @@ jobs:
       - uses: actions/checkout@v7
         with:
           submodules: recursive
+
+      - name: Install mold linker
+        run: |
+          if grep -Rqs -- '-fuse-ld=mold' .cargo 2>/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y mold
+          fi
       - run: python3 {{TOOL_PATH}}/bin/keel verify
