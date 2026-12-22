@@ -2,4 +2,4 @@
 set -eu
 
 root=$(git rev-parse --show-toplevel)
-exec "$root/{{REPO_KIT_PATH}}/helpers/shell/repo-kit" check-push
+exec "$root/{{REPO_KIT_PATH}}/helpers/shell/hooks/body/pre-push" "$@"

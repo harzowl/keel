@@ -1,0 +1,16 @@
+#!/usr/bin/env sh
+set -eu
+
+root=$(git rev-parse --show-toplevel)
+cd "$root"
+
+path=docs/repo-kit
+if [ -f .repo-kit.toml ]; then
+    configured=$(sed -n 's/^submodule_path *= *"\([^"]*\)".*/\1/p' .repo-kit.toml | head -n 1)
+    if [ -n "$configured" ]; then
+        path=$configured
+    fi
+fi
+
+"$path/helpers/shell/repo-kit" check-push
+"$path/helpers/shell/test.sh" "$@"
