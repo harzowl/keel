@@ -69,12 +69,11 @@ let loaded = Settings::builder()
             .log_dir(settings.paths.data_dir.join("logs"))
             .default_filter("info")
             .trace_filter("debug")
-            .target_groups(vec![
-                TraceTargetGroup::builder()
-                    .name("cpu")
-                    .targets(vec!["app::cpu".to_owned()])
-                    .build(),
-            ])
+            .target_groups(vec![TraceTargetGroup::new(
+                "cpu".to_owned(),
+                vec!["app::cpu".to_owned()],
+            )
+            .build()])
             .selection(TraceSelection {
                 enabled: true,
                 record_all: false,

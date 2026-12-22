@@ -7,13 +7,13 @@ use syn::{
     Attribute, Expr, FnArg, Meta, Pat, Receiver, ReceiverKind, ReturnType, Token, Type, Visibility,
 };
 
-/// Human-readable bare-default message.
-pub(super) fn bare_default_message() -> &'static str {
-    "bare #[builder(default)] hides Default::default(); use #[builder(default = <owner expression>)]"
+/// Human-readable explicit-Default message.
+pub(super) fn explicit_default_message() -> &'static str {
+    "explicit #[builder(default = Default::default())] duplicates the field default; use bare #[builder(default)]"
 }
 
-/// Finds a bare `default` inside a `#[builder(...)]` attribute.
-pub(super) fn bare_default(attr: &Attribute) -> Option<proc_macro2::Span> {
+/// Parses the top-level metas of one `#[builder(...)]` attribute.
+fn builder_metas(attr: &Attribute) -> Option<Punctuated<Meta, Token![,]>> {
     if !path_ends_with(attr.path(), "builder") {
         return None;
     }
@@ -22,15 +22,42 @@ pub(super) fn bare_default(attr: &Attribute) -> Option<proc_macro2::Span> {
         return None;
     };
     let parser = Punctuated::<Meta, Token![,]>::parse_terminated;
-    let parsed = parser.parse2(list.tokens.clone()).ok()?;
 
-    for meta in parsed {
-        if matches!(&meta, Meta::Path(path) if path_ends_with(path, "default")) {
-            return Some(meta.span());
+    parser.parse2(list.tokens.clone()).ok()
+}
+
+/// Finds an explicit `Default::default()` inside a `#[builder(...)]` attribute.
+pub(super) fn explicit_default_default(attr: &Attribute) -> Option<proc_macro2::Span> {
+    let parsed = builder_metas(attr)?;
+
+    parsed.into_iter().find_map(|meta| {
+        let Meta::NameValue(name_value) = meta else {
+            return None;
+        };
+
+        if path_ends_with(&name_value.path, "default") && is_default_default_call(&name_value.value)
+        {
+            Some(name_value.span())
+        } else {
+            None
         }
-    }
+    })
+}
 
-    None
+/// Returns whether an expression is an empty `Default::default()` call.
+fn is_default_default_call(expr: &Expr) -> bool {
+    let Expr::Call(call) = expr else {
+        return false;
+    };
+    let Expr::Path(path) = call.func.as_ref() else {
+        return false;
+    };
+    let segments: Vec<_> = path.path.segments.iter().collect();
+
+    segments.len() >= 2
+        && call.args.is_empty()
+        && segments[segments.len() - 1].ident == "default"
+        && segments[segments.len() - 2].ident == "Default"
 }
 
 /// Returns whether a type derives the named trait.
@@ -191,5 +218,107 @@ pub(super) fn direct_ident(expr: &Expr) -> Option<String> {
         Expr::Paren(paren) => direct_ident(&paren.expr),
         Expr::Reference(reference) => direct_ident(&reference.expr),
         _ => None,
+    }
+}
+
+/// Returns the top-level `start_fn` name configured on a builder struct.
+pub(super) fn builder_start_fn(attrs: &[Attribute]) -> Option<String> {
+    top_level_builder_fn_name(attrs, "start_fn")
+}
+
+/// Returns the top-level `finish_fn` name configured on a builder struct.
+pub(super) fn builder_finish_fn(attrs: &[Attribute]) -> Option<String> {
+    top_level_builder_fn_name(attrs, "finish_fn")
+}
+
+/// Parses a top-level `#[builder(start_fn = name)]` or `start_fn(name = ...)`.
+fn top_level_builder_fn_name(attrs: &[Attribute], attribute: &str) -> Option<String> {
+    for attr in attrs {
+        let Some(parsed) = builder_metas(attr) else {
+            continue;
+        };
+
+        if let Some(name) = parsed
+            .iter()
+            .find_map(|meta| builder_fn_name(meta, attribute))
+        {
+            return Some(name);
+        }
+    }
+
+    None
+}
+
+/// Extracts one named builder function configuration from a meta.
+fn builder_fn_name(meta: &Meta, attribute: &str) -> Option<String> {
+    match meta {
+        Meta::NameValue(name_value) if path_ends_with(&name_value.path, attribute) => {
+            expression_ident(&name_value.value)
+        }
+        Meta::List(nested) if path_ends_with(&nested.path, attribute) => {
+            nested_builder_name(&nested.tokens)
+        }
+        _ => None,
+    }
+}
+
+/// Extracts the `name = ...` value from a nested builder list.
+fn nested_builder_name(tokens: &proc_macro2::TokenStream) -> Option<String> {
+    let parser = Punctuated::<syn::MetaNameValue, Token![,]>::parse_terminated;
+    let values = parser.parse2(tokens.clone()).ok()?;
+
+    values.into_iter().find_map(|value| {
+        if path_ends_with(&value.path, "name") {
+            expression_ident(&value.value)
+        } else {
+            None
+        }
+    })
+}
+
+/// Returns the identifier held by a path expression.
+fn expression_ident(expr: &Expr) -> Option<String> {
+    let Expr::Path(path) = expr else {
+        return None;
+    };
+
+    path.path.get_ident().map(ToString::to_string)
+}
+
+/// Returns whether a member carries the named builder flag.
+pub(super) fn has_builder_flag(attrs: &[Attribute], flag: &str) -> bool {
+    for attr in attrs {
+        let Some(parsed) = builder_metas(attr) else {
+            continue;
+        };
+
+        if parsed.iter().any(|meta| meta_has_flag(meta, flag)) {
+            return true;
+        }
+    }
+
+    false
+}
+
+/// Returns whether one builder meta names the requested flag.
+fn meta_has_flag(meta: &Meta, flag: &str) -> bool {
+    match meta {
+        Meta::Path(path) => path_ends_with(path, flag),
+        Meta::NameValue(name_value) => path_ends_with(&name_value.path, flag),
+        Meta::List(nested) => path_ends_with(&nested.path, flag),
+    }
+}
+
+/// Returns whether a field type is syntactically `Option<T>`.
+pub(super) fn is_option_type(ty: &Type) -> bool {
+    match ty {
+        Type::Path(path) if path.qself.is_none() => path
+            .path
+            .segments
+            .last()
+            .is_some_and(|segment| segment.ident == "Option"),
+        Type::Group(group) => is_option_type(&group.elem),
+        Type::Paren(paren) => is_option_type(&paren.elem),
+        _ => false,
     }
 }

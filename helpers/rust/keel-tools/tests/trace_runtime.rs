@@ -15,10 +15,7 @@ fn trace_init_names_daily_log_and_writes_selected_events() {
         record_frame: true,
         groups: vec!["cpu".to_owned()],
     };
-    let target_group = TraceTargetGroup::builder()
-        .name("cpu")
-        .targets(vec!["app::cpu".to_owned()])
-        .build();
+    let target_group = TraceTargetGroup::new("cpu".to_owned(), vec!["app::cpu".to_owned()]).build();
     let options = TraceOptions::builder()
         .program_name("demoapp")
         .log_dir(log_dir.clone())
