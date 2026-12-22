@@ -1,4 +1,40 @@
 {
   "$schema": "https://opencode.ai/config.json",
-  "skills": ["{{REPO_KIT_PATH}}/skills"]
+  "skills": ["{{REPO_KIT_PATH}}/skills"],
+  "mcp": {
+    "servers": {
+      "bevy-fairy": {
+        "type": "local",
+        "command": ["bevy-fairy", "--stdio"],
+        "x-repo-kit-requires": "bevy-fairy"
+      },
+      "codebase-memory": {
+        "type": "local",
+        "command": ["codebase-memory-mcp"],
+        "x-repo-kit-requires": "codebase-memory-mcp"
+      },
+      "context7": {
+        "type": "remote",
+        "url": "https://mcp.context7.com/mcp"
+      },
+      "cratesio-mcp": {
+        "type": "remote",
+        "url": "https://cratesio-mcp.fly.dev/"
+      },
+      "deepwiki": {
+        "type": "remote",
+        "url": "https://mcp.deepwiki.com/mcp"
+      },
+      "memory": {
+        "type": "local",
+        "command": ["sh", "{{REPO_KIT_PATH}}/helpers/shell/mcp-memory"],
+        "x-repo-kit-requires": "mcp-server-memory"
+      },
+      "nixos": {
+        "type": "local",
+        "command": ["mcp-nixos"],
+        "x-repo-kit-requires": "mcp-nixos"
+      }
+    }
+  }
 }

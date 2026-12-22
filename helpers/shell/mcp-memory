@@ -1,0 +1,22 @@
+#!/usr/bin/env sh
+set -eu
+
+if [ -n "${MEMORY_FILE_PATH:-}" ]; then
+    exec mcp-server-memory "$@"
+fi
+
+if [ -n "${XDG_DATA_HOME:-}" ]; then
+    data_dir=$XDG_DATA_HOME
+else
+    home=${HOME:-}
+    if [ -z "$home" ]; then
+        echo "mcp-memory: neither XDG_DATA_HOME nor HOME is set" >&2
+        exit 2
+    fi
+    data_dir=$home/.local/share
+fi
+
+memory_dir=$data_dir/opencode
+mkdir -p "$memory_dir"
+export MEMORY_FILE_PATH="$memory_dir/memory.jsonl"
+exec mcp-server-memory "$@"
