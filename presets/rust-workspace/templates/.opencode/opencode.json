@@ -3,6 +3,11 @@
   "skills": ["{{REPO_KIT_PATH}}/skills"],
   "mcp": {
     "servers": {
+      "audio-intelligence": {
+        "type": "local",
+        "command": ["audio-mcp"],
+        "x-repo-kit-requires": "audio-mcp"
+      },
       "bevy-brp": {
         "type": "local",
         "command": ["bevy_brp_mcp"],
@@ -26,19 +31,24 @@
         "type": "remote",
         "url": "https://cratesio-mcp.fly.dev/"
       },
+      "dap": {
+        "type": "local",
+        "command": ["dap-mcp-server"],
+        "x-repo-kit-requires": "dap-mcp-server"
+      },
       "deepwiki": {
         "type": "remote",
         "url": "https://mcp.deepwiki.com/mcp"
-      },
-      "memory": {
-        "type": "local",
-        "command": ["sh", "{{REPO_KIT_PATH}}/helpers/shell/mcp-memory"],
-        "x-repo-kit-requires": "mcp-server-memory"
       },
       "nixos": {
         "type": "local",
         "command": ["mcp-nixos"],
         "x-repo-kit-requires": "mcp-nixos"
+      },
+      "talkthrough": {
+        "type": "local",
+        "command": ["talkthrough-mcp"],
+        "x-repo-kit-requires": "talkthrough-mcp"
       }
     }
   }

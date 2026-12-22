@@ -22,11 +22,13 @@ TEMPLATE = (
     / "opencode.json"
 )
 LOCAL_COMMANDS = {
+    "audio-mcp",
     "bevy-fairy",
     "bevy_brp_mcp",
     "codebase-memory-mcp",
+    "dap-mcp-server",
     "mcp-nixos",
-    "mcp-server-memory",
+    "talkthrough-mcp",
 }
 
 
@@ -55,21 +57,23 @@ class OpenCodeConfigTest(unittest.TestCase):
         self.assertEqual(
             set(servers),
             {
+                "audio-intelligence",
                 "bevy-brp",
                 "bevy-fairy",
                 "codebase-memory",
                 "context7",
                 "cratesio-mcp",
+                "dap",
                 "deepwiki",
-                "memory",
                 "nixos",
+                "talkthrough",
             },
         )
+        self.assertEqual(servers["audio-intelligence"]["command"], ["audio-mcp"])
         self.assertEqual(servers["bevy-brp"]["command"], ["bevy_brp_mcp"])
-        self.assertEqual(
-            servers["memory"]["command"],
-            ["sh", "docs/repo-kit/helpers/shell/mcp-memory"],
-        )
+        self.assertEqual(servers["dap"]["command"], ["dap-mcp-server"])
+        self.assertEqual(servers["talkthrough"]["command"], ["talkthrough-mcp"])
+        self.assertNotIn("memory", servers)
         self.assertNotIn("x-repo-kit-requires", json.dumps(servers))
 
     def test_rendered_file_uses_inline_arrays(self) -> None:
@@ -80,19 +84,20 @@ class OpenCodeConfigTest(unittest.TestCase):
         )
 
         self.assertIn('  "skills": ["docs/repo-kit/skills"],', rendered)
-        self.assertIn(
-            '        "command": ["sh", "docs/repo-kit/helpers/shell/mcp-memory"]',
-            rendered,
-        )
+        self.assertIn('        "command": ["audio-mcp"]', rendered)
+        self.assertIn('        "command": ["dap-mcp-server"]', rendered)
+        self.assertIn('        "command": ["talkthrough-mcp"]', rendered)
 
     def test_missing_local_servers_are_omitted(self) -> None:
-        servers = self.render_servers({"codebase-memory-mcp", "mcp-server-memory"})
+        servers = self.render_servers({"codebase-memory-mcp"})
 
         self.assertIn("codebase-memory", servers)
-        self.assertIn("memory", servers)
+        self.assertNotIn("audio-intelligence", servers)
         self.assertNotIn("bevy-brp", servers)
         self.assertNotIn("bevy-fairy", servers)
+        self.assertNotIn("dap", servers)
         self.assertNotIn("nixos", servers)
+        self.assertNotIn("talkthrough", servers)
 
 
 if __name__ == "__main__":
