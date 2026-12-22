@@ -8,13 +8,13 @@ if [ -z "${IN_NIX_SHELL:-}" ] && command -v nix >/dev/null 2>&1 && [ -f flake.ni
     exec nix --extra-experimental-features 'nix-command flakes' develop --command "$0" "$@"
 fi
 
-staged=$(git diff --cached --name-only --diff-filter=ACM)
+staged=$(git diff --cached --name-only --diff-filter=ACMR)
 
-tools/format.sh
+tools/format.sh --staged
 
 if [ -n "$staged" ]; then
     # shellcheck disable=SC2086
     git add -- $staged
 fi
 
-tools/check.sh
+tools/check.sh --staged
