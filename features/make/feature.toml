@@ -1,0 +1,7 @@
+id = "make"
+detect_names = ["Makefile"]
+detect_suffixes = []
+detect_globs = []
+requires = []
+required_settings = []
+nix_packages = []

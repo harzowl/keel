@@ -1,0 +1,7 @@
+id = "cmake"
+detect_names = ["CMakeLists.txt"]
+detect_suffixes = []
+detect_globs = []
+requires = []
+required_settings = []
+nix_packages = []

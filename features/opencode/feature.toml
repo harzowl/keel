@@ -1,0 +1,7 @@
+id = "opencode"
+detect_names = []
+detect_suffixes = []
+detect_globs = [".opencode/opencode.json", ".opencode/opencode.jsonc"]
+requires = []
+required_settings = []
+nix_packages = []

@@ -1,0 +1,7 @@
+id = "typescript"
+detect_names = []
+detect_suffixes = [".ts", ".tsx"]
+detect_globs = []
+requires = []
+required_settings = []
+nix_packages = []

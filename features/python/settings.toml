@@ -1,0 +1,2 @@
+[checks.python]
+directory_layout_extensions = [".py"]

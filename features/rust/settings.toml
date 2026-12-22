@@ -1,0 +1,32 @@
+[checks.rust]
+roots = ["src", "apps", "crates", "xtask"]
+directory_layout_extensions = [".rs"]
+
+[checks.severity.rust]
+file_length = "warning"
+directory_layout = "warning"
+naming = "suggestion"
+struct_similarity = "suggestion"
+workspace = "critical"
+
+[checks.rust.workspace]
+check = true
+root = "."
+check_test_sources = true
+
+[checks.rust.workspace.package]
+package_name_prefixes = []
+exempt_packages = []
+
+[checks.rust.workspace.dependencies]
+rules = []
+restricted_dependencies = []
+check_dev_dependencies = true
+
+[checks.rust.workspace.baseline]
+required_inherited_fields = []
+
+[checks.rust.workspace.facade]
+packages = []
+check_reexports = true
+require_reexports = true
