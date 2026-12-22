@@ -47,17 +47,22 @@ pub(super) fn assert_contains(failures: &[String], needle: &str) {
 fn plain_derive_with_skip_and_explicit_defaults_passes() {
     let failures = scan(&[(
         "crates/app/src/task.rs",
-        "#[derive(bon::Builder)] pub struct Task {
-            runtime: Runtime,
+        "#[derive(bon::Builder)]
 
-            #[builder(skip = runtime.scope())] scope: Scope,
-            path: String,
+         #[builder(start_fn = new)]
+         pub struct Task {
+             #[builder(start_fn)] runtime: Runtime,
 
-            #[builder(default = true)] on_create: bool,
-            #[builder(default)] on_update: bool,
-            #[builder(default)] on_event: bool,
-            policy: Option<Policy>,
-        }",
+             #[builder(skip = runtime.scope())] scope: Scope,
+             #[builder(start_fn)] path: String,
+
+             #[builder(default = true)] on_create: bool,
+             #[builder(default)] on_update: bool,
+             #[builder(default)] on_event: bool,
+             policy: Option<Policy>,
+
+             #[builder(into, default = DEFAULT_FILTER.to_owned())] filter: String,
+         }",
     )]);
 
     assert!(failures.is_empty(), "{failures:?}");
@@ -98,14 +103,26 @@ fn raw_constructor_is_reported_even_when_type_derives_builder() {
     let failures = scan(&[(
         "crates/app/src/widget.rs",
         "#[derive(bon::Builder)]
-         pub struct Widget { value: u32, label: String }
+
+         #[builder(start_fn = new)]
+         pub struct Widget {
+             #[builder(start_fn)] value: u32,
+             #[builder(start_fn)] label: String,
+         }
          impl Widget {
              pub fn new(value: u32, label: &str) -> Self { Self { value, label: label.to_string() } }
          }",
     )]);
 
-    assert_eq!(failures.len(), 1, "{failures:?}");
-    assert_contains(&failures, "public constructor Widget::new");
+    assert_eq!(failures.len(), 2, "{failures:?}");
+    assert_contains(
+        &failures,
+        "direct struct literal constructs bon builder type Widget",
+    );
+    assert_contains(
+        &failures,
+        "hand-written constructor Widget::new duplicates a bon builder",
+    );
 }
 
 #[test]
@@ -188,8 +205,10 @@ fn bare_and_owner_defaults_on_fields_and_method_inputs_are_accepted() {
     let failures = scan(&[(
         "crates/app/src/widget.rs",
         "#[derive(bon::Builder)]
+
+         #[builder(start_fn = new)]
          pub struct Widget {
-             value: u32,
+             #[builder(start_fn)] value: u32,
 
              #[builder(default)] policy: Policy,
 
@@ -237,11 +256,13 @@ fn option_state_and_required_nullable_inputs_are_accepted() {
     let failures = scan(&[(
         "crates/app/src/widget.rs",
         "#[derive(bon::Builder)]
+
+         #[builder(start_fn = new)]
          pub struct Widget {
-             value: u32,
+             #[builder(start_fn)] value: u32,
              target: Option<u32>,
 
-             #[builder(required)] required_target: Option<String>,
+             #[builder(required, start_fn)] required_target: Option<String>,
          }
 
          #[bon::bon]
@@ -293,6 +314,265 @@ fn bare_default_on_method_builder_parameter_is_accepted() {
     )]);
 
     assert!(failures.is_empty(), "{failures:?}");
+}
+
+#[test]
+fn canonical_required_builder_declaration_and_generated_call_pass() {
+    let failures = scan(&[(
+        "crates/app/src/execution.rs",
+        "#[derive(bon::Builder)]
+
+         #[builder(start_fn = new)]
+         pub struct ExecutionState {
+             #[builder(start_fn)] tick: u64,
+             #[builder(start_fn)] mission: String,
+             #[builder(default)] tasks: Vec<FlowTask>,
+             #[builder(default)] active: bool,
+         }
+
+         #[derive(bon::Builder)]
+         #[builder(start_fn(name = new))]
+         pub struct Probe {
+             #[builder(start_fn)] value: u32,
+         }
+
+         #[bon::bon]
+         impl ExecutionState {
+             #[builder]
+             pub fn create(tick: u64, mission: String) -> Self {
+                 Self { tick, mission, tasks: Vec::new(), active: false }
+             }
+         }
+
+         fn make(tasks: Vec<FlowTask>) -> ExecutionState {
+             ExecutionState::new(1, \"level1\".to_owned()).tasks(tasks).build()
+         }
+
+         fn probe() -> Probe {
+             Probe::new(7).build()
+         }",
+    )]);
+
+    assert!(failures.is_empty(), "{failures:?}");
+}
+
+#[test]
+fn required_builder_start_fn_declaration_mistakes_are_reported() {
+    let failures = scan(&[(
+        "crates/app/src/execution.rs",
+        "#[derive(bon::Builder)]
+         pub struct MissingStart {
+             first: u32,
+             second: u32,
+         }
+
+         #[derive(bon::Builder)]
+         #[builder(start_fn = new)]
+         pub struct PartialStart {
+             required: u32,
+
+             #[builder(default, start_fn)] optional: bool,
+         }",
+    )]);
+
+    assert_eq!(failures.len(), 5, "{failures:?}");
+    assert_contains(
+        &failures,
+        "builder struct MissingStart has required fields; add #[builder(start_fn = new)] and mark required fields with #[builder(start_fn)]",
+    );
+    assert_contains(
+        &failures,
+        "required field MissingStart.first is not a positional argument",
+    );
+    assert_contains(
+        &failures,
+        "required field MissingStart.second is not a positional argument",
+    );
+    assert_contains(
+        &failures,
+        "required field PartialStart.required is not a positional argument",
+    );
+    assert_contains(
+        &failures,
+        "optional field PartialStart.optional must not be a positional argument",
+    );
+}
+
+#[test]
+fn direct_struct_literals_of_builder_types_are_reported_only_in_production() {
+    let source = "#[derive(bon::Builder)]
+
+         #[builder(start_fn = new)]
+         pub struct ExecutionState {
+             #[builder(start_fn)] tick: u64,
+             #[builder(start_fn)] mission: String,
+             #[builder(default)] tasks: Vec<FlowTask>,
+             #[builder(default)] active: bool,
+         }
+
+         fn make() -> ExecutionState {
+             ExecutionState {
+                 tick: 1,
+                 mission: \"level1\".to_owned(),
+                 tasks: Vec::new(),
+                 active: false,
+             }
+         }";
+
+    let production = scan(&[("crates/app/src/execution.rs", source)]);
+    assert_eq!(production.len(), 1, "{production:?}");
+    assert_contains(
+        &production,
+        "direct struct literal constructs bon builder type ExecutionState; use ExecutionState::new(required_args...).optional(...).build() instead",
+    );
+
+    let tests = scan(&[("crates/app/tests/execution.rs", source)]);
+    assert!(tests.is_empty(), "{tests:?}");
+
+    let exempt = scan_with(
+        &[("crates/app/src/generated/execution.rs", source)],
+        &["crates/app/src/generated"],
+    );
+    assert!(exempt.is_empty(), "{exempt:?}");
+}
+
+#[test]
+fn default_only_builder_chains_are_reported() {
+    let failures = scan(&[(
+        "crates/app/src/timer.rs",
+        "#[derive(bon::Builder)]
+         pub struct Timer {
+             #[builder(default)] seconds: f64,
+             #[builder(default)] active: bool,
+         }
+
+         impl Default for Timer {
+             fn default() -> Self {
+                 Self::builder().build()
+             }
+         }
+
+         fn default_timer() -> Timer {
+             Timer::default()
+         }
+
+         fn custom_timer() -> Timer {
+             Timer::builder().seconds(5.0).build()
+         }
+
+         fn empty_timer() -> Timer {
+             Timer::builder().build()
+         }",
+    )]);
+
+    assert_eq!(failures.len(), 1, "{failures:?}");
+    assert_contains(
+        &failures,
+        "empty Timer::builder().build() chain constructs default; implement Default explicitly via Self::builder().build() and use Timer::default()",
+    );
+}
+
+#[test]
+fn empty_new_chain_on_default_only_type_is_reported() {
+    let failures = scan(&[(
+        "crates/app/src/timer.rs",
+        "#[derive(bon::Builder)]
+
+         #[builder(start_fn = new)]
+         pub struct Timer {
+             #[builder(default)] seconds: f64,
+         }
+
+         fn empty_new() -> Timer {
+             Timer::new().build()
+         }",
+    )]);
+
+    assert_eq!(failures.len(), 1, "{failures:?}");
+    assert_contains(
+        &failures,
+        "empty Timer::new().build() chain constructs default; implement Default explicitly via Self::builder().build() and use Timer::default()",
+    );
+}
+
+#[test]
+fn required_builder_chains_are_reported() {
+    let failures = scan(&[(
+        "crates/app/src/execution.rs",
+        "#[derive(bon::Builder)]
+
+         #[builder(start_fn = new)]
+         pub struct ExecutionState {
+             #[builder(start_fn)] tick: u64,
+         }
+
+         fn via_builder() -> ExecutionState {
+             ExecutionState::builder().tick(1).build()
+         }
+
+         fn via_empty_new() -> ExecutionState {
+             ExecutionState::new().build()
+         }
+
+         fn via_required_new_then_setter() -> ExecutionState {
+             ExecutionState::new().tick(1).build()
+         }",
+    )]);
+
+    assert_eq!(failures.len(), 3, "{failures:?}");
+    assert_contains(
+        &failures,
+        "ExecutionState::builder(...) omits required fields; construct with ExecutionState::new(required_args...).build() instead",
+    );
+    assert_contains(
+        &failures,
+        "empty ExecutionState::new().build() chain omits required fields; pass them to ExecutionState::new(required_args...).build()",
+    );
+    assert_contains(
+        &failures,
+        "ExecutionState::new() omits required positional arguments; pass them to ExecutionState::new(required_args...).build()",
+    );
+}
+
+#[test]
+fn derived_default_on_builder_type_is_reported() {
+    let failures = scan(&[(
+        "crates/app/src/timer.rs",
+        "#[derive(bon::Builder, Default)]
+         pub struct Timer {
+             #[builder(default = true)] active: bool,
+         }",
+    )]);
+
+    assert_eq!(failures.len(), 1, "{failures:?}");
+    assert_contains(
+        &failures,
+        "builder type Timer derives Default; derived Default ignores #[builder(default = ...)]; implement Default explicitly via Self::builder().build() instead",
+    );
+}
+
+#[test]
+fn custom_builder_helpers_on_builder_types_are_reported() {
+    let failures = scan(&[(
+        "crates/app/src/widget.rs",
+        "#[derive(bon::Builder)]
+
+         #[builder(start_fn = new)]
+         pub struct Widget {
+             #[builder(start_fn)] value: u32,
+         }
+
+         impl Widget {
+             fn new() -> Self { todo!() }
+             fn with_value(self, value: u32) -> Self { let _ = value; todo!() }
+             fn set_value(self, value: u32) -> Self { let _ = value; todo!() }
+         }",
+    )]);
+
+    assert_eq!(failures.len(), 3, "{failures:?}");
+    assert_contains(&failures, "Widget::new hand-writes builder construction");
+    assert_contains(&failures, "Widget::with_value hand-rolls a builder setter");
+    assert_contains(&failures, "Widget::set_value hand-rolls a builder setter");
 }
 
 #[test]

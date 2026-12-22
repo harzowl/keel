@@ -67,7 +67,8 @@ pub struct Config {
     /// Repository-relative path prefixes exempt from function ownership checks.
     pub ownership_exempt_prefixes: Vec<PathBuf>,
 
-    /// Whether public library constructors use bon builders and explicit defaults.
+    /// Whether bon builder construction, positional required inputs, explicit defaults,
+    /// default-only builder delegation, direct literal prohibition and empty-chain rules run.
     pub check_builders: bool,
 
     /// Repository-relative path prefixes exempt from builder checks.
