@@ -1,0 +1,15 @@
+[tools.python3]
+command = "python3"
+nix_package = "python3"
+
+[tools.shellcheck]
+command = "shellcheck"
+nix_package = "shellcheck"
+
+[tools.shfmt]
+command = "shfmt"
+nix_package = "shfmt"
+
+[tools.cargo]
+command = "cargo"
+nix_package = ""
