@@ -6,6 +6,21 @@ Keel is the successor to `repo-kit`. The full feature-reconciliation design is t
 
 Keel is the canonical home for general rules. A consumer repository keeps only rules that depend on a fact unique to that repository and links the rest from here.
 
+## Keel CLI
+
+The versioned Keel CLI lives in `keel/` and runs from a checkout or pinned submodule:
+
+```sh
+python3 bin/keel init
+python3 bin/keel status
+python3 bin/keel apply
+python3 bin/keel check
+python3 bin/keel verify
+python3 bin/keel config dump --effective
+```
+
+It loads built-in feature data from `features/`, merges repository overrides from `.keel/config.toml`, reconciles generated feature files recorded in `.keel/state.toml`, and reports structured findings with `suggestion`, `warning` and `critical` severities. Feature definitions, settings and templates live under `features/`; core command, config, reconciliation and diagnostic logic contains no language-specific branches.
+
 ## Layout
 
 - `rules/general/` - language-agnostic rules grouped by concern.
@@ -16,6 +31,8 @@ Keel is the canonical home for general rules. A consumer repository keeps only r
 - `ci/github/` - issue templates, pull request template, composite actions and workflow documentation.
 - `bootstrap/` - script that wires Keel into a consumer repository.
 - `presets/` - named compositions of rules, helpers, CI and templates; start with `rust-workspace`.
+- `features/` - data-driven feature definitions, detection rules, settings and templates consumed by the Keel CLI.
+- `keel/` - versioned Keel CLI package for initialization, feature reconciliation, conformance checks and diagnostics.
 
 ## Shared Rust crates
 
