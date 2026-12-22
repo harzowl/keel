@@ -1,0 +1,74 @@
+schema = 1
+
+[features]
+rust = "auto"
+python = "auto"
+c = "auto"
+cmake = "auto"
+make = "auto"
+meson = "auto"
+shell = "auto"
+javascript = "auto"
+typescript = "auto"
+nix = "auto"
+opencode = "auto"
+
+[hooks]
+pre_commit = true
+pre_push = true
+auto_apply = true
+
+[checks]
+roots = ["src"]
+max_file_lines = 400
+max_function_lines = 50
+max_nesting = 4
+duplicate_run = 40
+min_identifiers = 8
+generated_spellings = []
+scalability_exempt_prefixes = []
+check_api = true
+check_repeated_values = true
+check_matches_guards = true
+check_layout_tables = true
+check_function_ownership = true
+ownership_exempt_prefixes = []
+check_builders = true
+builder_exempt_prefixes = []
+check_cli_args = true
+cli_args_exempt_prefixes = []
+check_struct_size = true
+max_struct_fields = 12
+max_container_bag_fields = 8
+check_directory_layout = true
+directory_layout_budget = 12
+directory_layout_exempt_prefixes = []
+directory_layout_roots = []
+repeated_value_min_occurrences = 4
+repeated_value_min_files = 2
+repeated_value_cross_file_occurrences = 3
+repeated_value_cross_file_files = 3
+repeated_value_exempt_prefixes = []
+local_checks = []
+
+[checks.severity]
+default = "critical"
+file_length = "warning"
+directory_layout = "warning"
+naming = "suggestion"
+struct_similarity = "suggestion"
+
+[severities.suggestion]
+label = "[SUGGESTION]"
+color = "blue"
+blocking = false
+
+[severities.warning]
+label = "[WARNING]"
+color = "yellow"
+blocking = false
+
+[severities.critical]
+label = "[CRITICAL]"
+color = "red"
+blocking = true
