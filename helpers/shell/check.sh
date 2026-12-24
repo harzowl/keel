@@ -44,17 +44,26 @@ matching_files() {
     printf '%s\n' "$files" | grep -E "$1" || true
 }
 
+has_feature() {
+    case " $features " in
+        *" $1 "*) return 0 ;;
+        *) return 1 ;;
+    esac
+}
+
+features=$(python3 "$path/bin/keel" features)
+
 python_files=$(matching_files '\.py$')
 shell_files=$(matching_files '(^|/)\.githooks/|(^|/)helpers/shell/|\.sh$')
 
 python3 "$path/helpers/python/hygiene.py" --config hygiene.toml
 
-if [ -n "$python_files" ]; then
+if has_feature python && [ -n "$python_files" ]; then
     # shellcheck disable=SC2086
     ruff check $python_files
 fi
 
-if [ -n "$shell_files" ]; then
+if has_feature shell && [ -n "$shell_files" ]; then
     # shellcheck disable=SC2086
     shellcheck $shell_files
 fi
@@ -68,15 +77,31 @@ else
     typos
 fi
 
-python3 "$path/helpers/cpp/statement_spacing.py" --root .
-python3 "$path/helpers/cpp/documentation.py" --root .
-python3 "$path/helpers/cpp/style_check.py" --root .
+if has_feature c; then
+    python3 "$path/helpers/cpp/statement_spacing.py" --root .
+    python3 "$path/helpers/cpp/documentation.py" --root .
+    python3 "$path/helpers/cpp/style_check.py" --root .
+fi
 
-if [ -x tools/check-rust.sh ]; then
-    if [ "$staged" -eq 1 ]; then
-        tools/check-rust.sh --staged
-    else
-        tools/check-rust.sh
+if [ "$staged" -eq 1 ]; then
+    python3 "$path/helpers/python/markdown_style.py" --root . --staged
+else
+    python3 "$path/helpers/python/markdown_style.py" --root . --changed
+fi
+
+if has_feature rust; then
+    if [ -x tools/check-rust.sh ]; then
+        if [ "$staged" -eq 1 ]; then
+            tools/check-rust.sh --staged
+        else
+            tools/check-rust.sh
+        fi
+    elif [ -x "$path/helpers/shell/check-rust.sh" ]; then
+        if [ "$staged" -eq 1 ]; then
+            "$path/helpers/shell/check-rust.sh" --staged
+        else
+            "$path/helpers/shell/check-rust.sh"
+        fi
     fi
 fi
 

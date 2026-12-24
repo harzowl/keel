@@ -101,6 +101,21 @@ class KeelLifecycleTests(unittest.TestCase):
 
             self.assertEqual(check.returncode, 0, check.stdout + check.stderr)
 
+    def test_features_prints_active_feature_ids(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            repo = Path(temporary)
+
+            init_repo(repo)
+            (repo / "Cargo.toml").write_text(
+                "[workspace]\nmembers = []\n", encoding="utf-8"
+            )
+            (repo / "source.c").write_text("int value;\n", encoding="utf-8")
+
+            result = run_keel(repo, "features")
+
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(result.stdout.strip().split(), ["base", "c", "rust"])
+
     def test_rust_requires_facade_and_python_is_added_and_removed(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             repo = Path(temporary)

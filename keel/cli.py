@@ -373,6 +373,19 @@ def command_verify(args: argparse.Namespace) -> int:
     return print_report(findings, config, args)
 
 
+def command_features(args: argparse.Namespace) -> int:
+    """Print active detected feature IDs separated by spaces."""
+    root = Path.cwd()
+    features_dir = Path(args.features_dir) if args.features_dir else None
+    _config, _overrides, _features, active, _errors = effective_config(
+        root, features_dir=features_dir
+    )
+
+    print(" ".join(active))
+
+    return 0
+
+
 def command_status(args: argparse.Namespace) -> int:
     """Print detected features and recorded state."""
     root = Path.cwd()
@@ -549,6 +562,11 @@ def build_parser() -> argparse.ArgumentParser:
         command.add_argument("--staged", action="store_true")
         add_report_options(command)
         command.set_defaults(handler=handler)
+
+    features = subparsers.add_parser("features", help="print detected features")
+
+    features.add_argument("--features-dir", default=None, help=argparse.SUPPRESS)
+    features.set_defaults(handler=command_features)
 
     status = subparsers.add_parser("status", help="show feature and state status")
 
