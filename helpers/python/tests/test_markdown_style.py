@@ -86,14 +86,13 @@ echo this-is-a-very-long-code-example-that-does-not-need-a-bullet
 
         self.assertEqual(failure_messages(source), [])
 
-    def test_long_heading_and_table_line_fail_length_rule(self) -> None:
+    def test_long_heading_fails_but_table_line_is_ignored(self) -> None:
         heading = "# " + "a" * MAX_LINE_LENGTH
         table = "| " + "a" * MAX_LINE_LENGTH + " |"
         messages = failure_messages(heading + "\n\n" + table + "\n")
 
-        self.assertEqual(len(messages), 2)
+        self.assertEqual(len(messages), 1)
         self.assertIn("sample.md:1:", messages[0])
-        self.assertIn("sample.md:3:", messages[1])
 
     def test_frontmatter_and_comments_are_ignored(self) -> None:
         source = "\n".join(
@@ -163,28 +162,35 @@ class GeneratedFileTest(unittest.TestCase):
 class RepositoryScanTest(unittest.TestCase):
     """Check file scanning, CLI output and git line selection."""
 
-    def test_reports_file_path_and_skips_generated_file(self) -> None:
+    def test_reports_design_file_and_skips_outside_generated_files(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
+            design = root / "docs" / "design"
 
-            (root / "bad.md").write_text("A plain paragraph.\n", encoding="utf-8")
-            (root / "generated.md").write_text(
+            design.mkdir(parents=True)
+            (design / "bad.md").write_text("A plain paragraph.\n", encoding="utf-8")
+            (design / "generated.md").write_text(
                 "<!-- Generated from schema. Do not edit. -->\n"
                 "Generated prose without bullets.\n",
                 encoding="utf-8",
+            )
+            (root / "docs" / "other.md").write_text(
+                "Outside scope paragraph.\n", encoding="utf-8"
             )
 
             failures = find_failures(root)
 
             self.assertEqual(len(failures), 1)
-            self.assertEqual(failures[0].path, "bad.md")
+            self.assertEqual(failures[0].path, "docs/design/bad.md")
             self.assertEqual(failures[0].line, 1)
 
     def test_command_line_returns_failure_and_prints_location(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
+            design = root / "docs" / "design"
 
-            (root / "bad.md").write_text("A plain paragraph.\n", encoding="utf-8")
+            design.mkdir(parents=True)
+            (design / "bad.md").write_text("A plain paragraph.\n", encoding="utf-8")
 
             stderr = io.StringIO()
 
@@ -192,14 +198,16 @@ class RepositoryScanTest(unittest.TestCase):
                 status = main(["--root", str(root)])
 
             self.assertEqual(status, 1)
-            self.assertIn("bad.md:1:", stderr.getvalue())
+            self.assertIn("docs/design/bad.md:1:", stderr.getvalue())
             self.assertIn("bullet point", stderr.getvalue())
 
     def test_command_line_accepts_clean_directory(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
+            design = root / "docs" / "design"
 
-            (root / "good.md").write_text("- One fact.\n", encoding="utf-8")
+            design.mkdir(parents=True)
+            (design / "good.md").write_text("- One fact.\n", encoding="utf-8")
 
             stdout = io.StringIO()
 
@@ -219,14 +227,18 @@ class RepositoryScanTest(unittest.TestCase):
         )
 
     def make_repo(self, root: Path) -> None:
-        """Create a temporary repository with one committed Markdown file."""
+        """Create a temporary repository with one committed design file."""
         self.run_git(root, "init", "-q", "-b", "main")
         self.run_git(root, "config", "user.email", "test@example.invalid")
         self.run_git(root, "config", "user.name", "Test")
-        (root / "notes.md").write_text(
+
+        design = root / "docs" / "design"
+
+        design.mkdir(parents=True)
+        (design / "notes.md").write_text(
             "Legacy paragraph that predates the rule.\n", encoding="utf-8"
         )
-        self.run_git(root, "add", "notes.md")
+        self.run_git(root, "add", "docs/design/notes.md")
         self.run_git(root, "commit", "-q", "-m", "initial")
 
     def test_staged_mode_checks_only_added_lines(self) -> None:
@@ -234,11 +246,14 @@ class RepositoryScanTest(unittest.TestCase):
             root = Path(directory)
 
             self.make_repo(root)
-            (root / "notes.md").write_text(
+
+            notes = root / "docs" / "design" / "notes.md"
+
+            notes.write_text(
                 "Legacy paragraph that predates the rule.\n- A new compliant fact.\n",
                 encoding="utf-8",
             )
-            self.run_git(root, "add", "notes.md")
+            self.run_git(root, "add", "docs/design/notes.md")
 
             stdout = io.StringIO()
 
@@ -247,13 +262,13 @@ class RepositoryScanTest(unittest.TestCase):
 
             self.assertEqual(status, 0, stdout.getvalue())
 
-            (root / "notes.md").write_text(
+            notes.write_text(
                 "Legacy paragraph that predates the rule.\n"
                 "- A new compliant fact.\n"
                 "Another new plain paragraph.\n",
                 encoding="utf-8",
             )
-            self.run_git(root, "add", "notes.md")
+            self.run_git(root, "add", "docs/design/notes.md")
 
             stderr = io.StringIO()
 
@@ -261,18 +276,21 @@ class RepositoryScanTest(unittest.TestCase):
                 status = main(["--root", str(root), "--staged"])
 
             self.assertEqual(status, 1)
-            self.assertIn("notes.md:3:", stderr.getvalue())
+            self.assertIn("docs/design/notes.md:3:", stderr.getvalue())
 
     def test_changed_mode_checks_unstaged_and_untracked_files(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
 
             self.make_repo(root)
-            (root / "notes.md").write_text(
+
+            design = root / "docs" / "design"
+
+            (design / "notes.md").write_text(
                 "Legacy paragraph that predates the rule.\nA new plain paragraph.\n",
                 encoding="utf-8",
             )
-            (root / "new.md").write_text("Untracked prose.\n", encoding="utf-8")
+            (design / "new.md").write_text("Untracked prose.\n", encoding="utf-8")
 
             stderr = io.StringIO()
 
@@ -283,9 +301,9 @@ class RepositoryScanTest(unittest.TestCase):
 
             output = stderr.getvalue()
 
-            self.assertIn("notes.md:2:", output)
-            self.assertIn("new.md:1:", output)
-            self.assertNotIn("notes.md:1:", output)
+            self.assertIn("docs/design/notes.md:2:", output)
+            self.assertIn("docs/design/new.md:1:", output)
+            self.assertNotIn("docs/design/notes.md:1:", output)
 
 
 if __name__ == "__main__":

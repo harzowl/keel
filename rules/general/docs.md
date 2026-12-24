@@ -13,7 +13,18 @@ Docs are written for someone who wants to do a thing.
 - The README is for a new user. The docs index is for navigation. Do not turn either into a changelog.
 - Lead with general instructions that work on every supported system. Use repository-relative paths, documented options and configurable environment variables instead of personal locations or host-specific defaults.
 - Treat Nix and NixOS as one supported environment among the others: show ordinary commands first and add `nix` commands as an alternative. Do not make `nix run` or `nix develop` the only instruction, prerequisite or answer.
-- Never write wall-of-text Markdown lines. Keep a prose line under 500 characters, split separate ideas into paragraphs and use lists for enumerations.
+
+## Markdown style
+
+- Apply these rules to Markdown files under `docs/design`.
+- Write documentation as short bullet points with one fact per line.
+- Keep every prose line to 100 characters or fewer.
+- Do not wrap a bullet across lines; shorten or drop the detail.
+- Use ordered lists only when the order matters.
+- Skip headings, comments and link definitions for bullet format.
+- Skip tables, fenced code blocks and frontmatter from the style check.
+- Exclude generated Markdown whose first line carries a do-not-edit marker.
+- The shared check inspects added and changed lines; migrate old prose when editing.
 
 ## One home per fact
 

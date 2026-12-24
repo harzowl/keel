@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 MAX_LINE_LENGTH = 100
+DEFAULT_SCOPE = "docs/design"
 GENERATED_PATTERN = re.compile(
     r"^<!--\s*generated\b.*\bdo not edit\.?\s*-->$",
     re.IGNORECASE,
@@ -188,6 +189,9 @@ def check_source(
 
             continue
 
+        if TABLE_PATTERN.match(line):
+            continue
+
         if changed_lines is not None and number not in changed_lines:
             continue
 
@@ -239,14 +243,28 @@ def _candidate_names(root: Path) -> list[str]:
     return sorted(name for name in names if name.endswith(".md"))
 
 
+def _in_scope(relative: str, scope: str) -> bool:
+    """Return whether a relative path is inside the configured scope."""
+    scope = scope.strip("/")
+
+    if not scope or scope == ".":
+        return True
+
+    return relative == scope or relative.startswith(scope + "/")
+
+
 def find_failures(
     root: Path,
     changed: dict[str, set[int] | None] | None = None,
+    scope: str = DEFAULT_SCOPE,
 ) -> list[Failure]:
     """Check Markdown files under a root directory."""
     failures = []
 
     for relative in _candidate_names(root):
+        if not _in_scope(relative, scope):
+            continue
+
         if changed is not None and relative not in changed:
             continue
 
@@ -383,6 +401,11 @@ def main(argv: list[str] | None = None) -> int:
 
     parser.add_argument("paths", nargs="*", help="files or directories to check")
     parser.add_argument("--root", default=".", help="repository root to scan")
+    parser.add_argument(
+        "--scope",
+        default=DEFAULT_SCOPE,
+        help="repository-relative directory to scan",
+    )
 
     mode = parser.add_mutually_exclusive_group()
 
@@ -408,7 +431,7 @@ def main(argv: list[str] | None = None) -> int:
 
                 return 2
 
-        failures = find_failures(root, changed)
+        failures = find_failures(root, changed, args.scope)
 
     for failure in failures:
         print(failure.render(), file=sys.stderr)
